@@ -81,13 +81,11 @@
   localStorage.setItem('saborNordesteCategoriesV2', JSON.stringify(customCategories));
   const defaultBusiness={name:'LANCHONETE SABOR DO NORDESTE',tagline:'Pizzas artesanais com sabor e tradição nordestina.',address:'',whatsapp:'',openTime:'',closeTime:'',deliveryFee:null,specialHours:[],resetAt:Number(localStorage.getItem('saborNordesteResetAt'))||0};
   let business = {...defaultBusiness,...read('saborNordesteBusiness', {})};
-  // Use the published sharing cover as the default. The former
-  // capa-whatsapp.jpg file is not part of this site and caused a 404 in the
-  // preview shown in the owner settings.
+  // Keep the saved WhatsApp cover from the catalog settings when one exists.
   const defaultOgImage = document.querySelector('meta[property="og:image"]')?.content || new URL('capa-compartilhamento-v2.jpg', location.href).href;
-  const legacyOgControls=document.createElement('div');legacyOgControls.className='og-settings';legacyOgControls.innerHTML='<h3>Capa e ícone do site</h3><p>Use a foto do topo ou escolha outra. Baixe a capa pronta e substitua <strong>capa-compartilhamento-v2.jpg</strong> na raiz do projeto; depois publique a imagem no GitHub.</p><button id="useHeroAsShareCover" type="button" class="text-button">Usar imagem atual do topo</button><label>Ou escolha outra imagem<input id="shareCoverFile" type="file" accept="image/*"></label><button id="downloadShareCover" type="button" class="primary-button">Baixar capa pronta</button><p>Para trocar o ícone, substitua <strong>icon.ico</strong> e publique o site.</p><div class="og-preview"><img id="ogImagePreview" alt="Imagem da prévia de divulgação"><span id="ogPreviewEmpty" hidden>Imagem indisponível</span><b id="ogTitlePreview"></b></div>';$('#identityForm').append(legacyOgControls);
+  const legacyOgControls=document.createElement('div');legacyOgControls.className='og-settings';legacyOgControls.innerHTML='<h3>Capa do link compartilhado</h3><p>Escolha aqui a foto que aparece quando você compartilha a vitrine. Toque em salvar para guardar a imagem.</p><div class="og-preview"><img id="ogImagePreview" alt="Imagem da prévia de divulgação"><span id="ogPreviewEmpty" hidden>Imagem indisponível</span><b id="ogTitlePreview"></b></div><label>Escolher imagem<input id="shareCoverFile" type="file" accept="image/*"></label><button class="primary-button" id="saveShareCover" type="button">Salvar capa</button><p id="shareCoverStatus" role="status" aria-live="polite"></p><details><summary>Trocar o ícone do site</summary><p>Substitua <strong>icon.ico</strong> na raiz do projeto e publique o site.</p></details>';$('#identityForm').append(legacyOgControls);
   function applyOgPreview() {
-    const normalized = defaultOgImage;
+    const normalized = business.ogImage || defaultOgImage;
     const imageMeta = document.querySelector('meta[property="og:image"]');
     const secureMeta = document.querySelector('meta[property="og:image:secure_url"]');
     const titleMeta = document.querySelector('meta[property="og:title"]');
@@ -109,31 +107,6 @@
     }
   }
   applyOgPreview();
-  async function downloadPreparedShareCover(source){
-    try{
-      let file=source;
-      if(typeof source==='string'){
-        const response=await fetch(source);
-        if(!response.ok)throw new Error('Não foi possível abrir a imagem do topo.');
-        const blob=await response.blob();
-        file=new File([blob],'imagem-do-topo',{type:blob.type||'image/jpeg'});
-      }
-      const cover=await compactImage(file,1200,0.88,{width:1200,height:630});
-      const preview=$('#ogImagePreview');
-      preview.src=cover;preview.hidden=false;$('#ogPreviewEmpty').hidden=true;
-      const download=document.createElement('a');download.href=cover;download.download='capa-compartilhamento-v2.jpg';document.body.append(download);download.click();download.remove();
-      toast('Capa pronta. Publique capa-compartilhamento-v2.jpg no GitHub.');
-    }catch(error){console.error('Não foi possível preparar a capa:',error);toast('Não foi possível preparar essa imagem. Tente outra foto.');}
-  }
-  legacyOgControls.querySelector('#downloadShareCover').addEventListener('click',()=>{
-    const file=legacyOgControls.querySelector('#shareCoverFile').files[0];
-    if(!file){toast('Escolha uma imagem ou use a imagem do topo.');return;}
-    void downloadPreparedShareCover(file);
-  });
-  legacyOgControls.querySelector('#useHeroAsShareCover').addEventListener('click',()=>{
-    if(!business.heroImage){toast('Ainda não há uma imagem personalizada no topo.');return;}
-    void downloadPreparedShareCover(business.heroImage);
-  });
   if (business.name === 'ASSIS SERVIÇOS DIGITAIS') business.name = 'LANCHONETE SABOR DO NORDESTE';
   if (business.tagline.startsWith('Impressão, criatividade')) business.tagline = 'Pizzas artesanais com sabor e tradição nordestina.';
   let ownerPassword = localStorage.getItem('saborNordesteOwnerPassword') || '1410';
@@ -328,7 +301,7 @@
       else if (!catalogPending && dishRevision===startingDishRevision && Array.isArray(data.dishes)) { dishes = data.dishes; await writeCatalog(dishes); changed = true; }
       if (catalogPending && !remoteResetAt && data.imageStorage==='drive-v1') queueCatalogSync(structuredClone(dishes),dishRevision);
       if (data.initialized !== false && data.business && typeof data.business === 'object' && !Array.isArray(data.business)) { const {resetAt,...remoteBusiness}=data.business; business = { ...business, ...remoteBusiness, resetAt:resetAt||0 }; if(Array.isArray(business.categories)){customCategories=business.categories;localStorage.setItem('saborNordesteCategoriesV2',JSON.stringify(customCategories));} if(business.categorySchedules&&typeof business.categorySchedules==='object'){categorySchedules=business.categorySchedules;localStorage.setItem('saborNordesteCategorySchedules',JSON.stringify(categorySchedules));} if(typeof business.hideInstallPrompt==='boolean'){hideInstallPrompt=business.hideInstallPrompt;localStorage.setItem('assisHideInstallPrompt',JSON.stringify(hideInstallPrompt));} if(resetAt&&!business.heroImage&&!business.visualSettings?.backgroundImage){visualSettings={...visualSettings,backgroundImage:""};localStorage.setItem("assisVisualSettings",JSON.stringify(visualSettings));} localStorage.setItem('saborNordesteBusiness', JSON.stringify(business)); if (business.visualSettings && typeof business.visualSettings === 'object') { visualSettings = { ...visualSettings, ...business.visualSettings }; localStorage.setItem('assisVisualSettings', JSON.stringify(visualSettings)); } if (typeof business.installAppName === 'string' && business.installAppName.trim()) { installAppName = business.installAppName.trim(); localStorage.setItem('assisInstallAppName', JSON.stringify(installAppName)); applyInstallAppName(); } changed = true; }
-      if (changed) { customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));}); renderCategoryManager(); updateCategoryScheduleFields(); installPrompt.hidden=hideInstallPrompt||isInstalledApp; render(); applyVisualSettings(); applyFooterSloganSetting(); }
+      if (changed) { customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));}); renderCategoryManager(); updateCategoryScheduleFields(); installPrompt.hidden=hideInstallPrompt||isInstalledApp; render(); applyVisualSettings(); applyFooterSloganSetting(); applyOgPreview(); }
     } catch (error) { console.error('Erro ao carregar dados da planilha:', error); }
   }
   const save = async () => {
@@ -913,6 +886,41 @@
   configViews.hero.append($('#removeHeroImage'));
   configViews.hero.append($('#removeVisualBackground'));
   configViews.integrations.append(legacyOgControls);
+  legacyOgControls.querySelector('#saveShareCover').addEventListener('click',async()=>{
+    const file=legacyOgControls.querySelector('#shareCoverFile').files[0];
+    const status=legacyOgControls.querySelector('#shareCoverStatus');
+    if(!file){status.textContent='Escolha uma imagem primeiro.';return;}
+    if(file.size>12*1024*1024){status.textContent='Escolha uma imagem de até 12 MB.';return;}
+    let managerKey='';
+    const button=legacyOgControls.querySelector('#saveShareCover');button.disabled=true;status.textContent='Salvando a imagem…';
+    try{
+      const publication=await fetch(catalogEndpoint('coverPublicationStatus'),{cache:'no-store'}).then(response=>response.json());
+      if(publication.configured){
+        managerKey=driveAccountsPanel.querySelector('#driveManagerKey').value.trim()||sessionStorage.getItem('assisCoverManagerKey')||'';
+        if(!managerKey){managerKey=window.prompt('Digite a chave de gerenciamento do Google Drive para salvar a capa.');if(managerKey===null){status.textContent='Ação cancelada.';return;}managerKey=managerKey.trim();}
+        if(!managerKey){status.textContent='Informe a chave de gerenciamento.';return;}
+        sessionStorage.setItem('assisCoverManagerKey',managerKey);
+      }
+      const image=await compactImage(file,1200,0.88,{width:1200,height:630});
+      const revision='cover_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+      await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveWhatsAppCover',revision,image,managerKey})});
+      let result;
+      for(let attempt=0;attempt<60;attempt++){
+        const response=await fetch(catalogEndpoint('catalogStatus',{revision}),{cache:'no-store'});
+        if(!response.ok)throw new Error('Não foi possível confirmar o salvamento.');
+        result=await response.json();
+        if(result.status==='ok'||result.status==='error'||result.status==='invalid')break;
+        await new Promise(resolve=>setTimeout(resolve,500));
+      }
+      if(result?.status!=='ok')throw new Error(result?.message||'A planilha não confirmou o salvamento.');
+      business={...business,ogImage:result.imageUrl};
+      localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
+      applyOgPreview();
+      status.textContent=result.githubAuto?'Capa salva. Atualizando a imagem do link…':'Capa salva no Google Drive. A atualização da prévia do WhatsApp não está ativada.';
+      legacyOgControls.querySelector('#shareCoverFile').value='';
+    }catch(error){console.error('Não foi possível salvar a capa do link:',error);status.textContent=error.message||'Não foi possível salvar a imagem.';}
+    finally{button.disabled=false;}
+  });
   const driveAccountsPanel=document.createElement('section');
   driveAccountsPanel.className='drive-accounts wide';
   driveAccountsPanel.innerHTML='<h3>Contas Google Drive</h3><p>As novas fotos usam a conta preferida. Quando ela fica sem espaço, o sistema tenta a próxima conta ativa. Fotos antigas continuam na conta original.</p><div id="driveAccountsList" aria-live="polite"></div><label>Chave de gerenciamento<input id="driveManagerKey" type="password" autocomplete="off"></label><label>Nome da conta adicional<input id="driveAccountName" maxlength="60" placeholder="Ex.: Drive 2"></label><label>URL do aplicativo da Web da conta adicional<input id="driveAccountUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec"></label><label>Chave de conexão da conta adicional<input id="driveWorkerKey" type="password" autocomplete="off"></label><button type="button" class="text-button" id="addDriveAccount">Conectar conta Google Drive</button><p id="driveAccountsNotice" role="status" aria-live="polite" hidden></p><details><summary>Como conectar outra conta</summary><ol><li>Na conta principal, atualize e publique o script.txt. Execute initializeDriveManager e copie a chave do registro.</li><li>Na conta adicional, crie um projeto Apps Script e cole o conteúdo de <a href="drive-conta-adicional.txt" target="_blank" rel="noopener">drive-conta-adicional.txt</a>.</li><li>Execute initializeDriveWorker e copie a chave do registro. Publique como aplicativo da Web executado como você.</li><li>Copie a URL publicada terminada em /exec. Preencha os campos acima e clique em Conectar conta Google Drive.</li></ol></details>';
@@ -1003,7 +1011,7 @@
     $('#configPageColor').value=visualSettings.page||visualDefaults.page;
     $('#configPageColor').style.backgroundColor=$('#configPageColor').value;
   }
-  $('#configForm').addEventListener('submit',event=>{const nextAppName=$('#configInstallAppName').value.trim();if(!nextAppName){event.preventDefault();event.stopImmediatePropagation();toast('Informe o nome do aplicativo.');return;}installAppName=nextAppName;localStorage.setItem('assisInstallAppName',JSON.stringify(installAppName));applyInstallAppName();business={...business,installAppName,ogImage:defaultOgImage,ogTitle:business.name,mapsUrl:$('#editMapsUrl').value.trim()};localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));applyOgPreview();});
+  $('#configForm').addEventListener('submit',event=>{const nextAppName=$('#configInstallAppName').value.trim();if(!nextAppName){event.preventDefault();event.stopImmediatePropagation();toast('Informe o nome do aplicativo.');return;}installAppName=nextAppName;localStorage.setItem('assisInstallAppName',JSON.stringify(installAppName));applyInstallAppName();business={...business,installAppName,ogTitle:business.name,mapsUrl:$('#editMapsUrl').value.trim()};localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));applyOgPreview();});
   $('.admin-tabs [data-tab="config"]').addEventListener('click',()=>{fillConfigForm();$('#editMapsUrl').value=business.mapsUrl||'';$('#editHeroImage').value='';$('#visualBackgroundImage').value='';$('#heroPosition').value=business.heroPosition??50;$('#heroPositionValue').textContent=`${$('#heroPosition').value}%`;applyOgPreview();});
   visualPanel.querySelector('#visualBackgroundImage').closest('label').insertAdjacentHTML('beforebegin','<label>Fonte dos títulos<select id="visualHeadingFont"><option value="Georgia">Georgia (clássica)</option><option value="Arial">Arial (simples)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Times New Roman">Times New Roman (elegante)</option></select></label><label>Fonte dos textos<select id="visualBodyFont"><option value="Arial">Arial (simples)</option><option value="Georgia">Georgia (clássica)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Verdana">Verdana (ampla)</option></select></label><label class="wide">Fonte dos nomes dos produtos<select id="visualProductFont"><option value="Georgia">Georgia (clássica)</option><option value="Arial">Arial (simples)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Times New Roman">Times New Roman (elegante)</option></select></label>');
   function applyVisualSettings(){const root=document.documentElement;root.style.setProperty('--visual-hero-text-border',visualSettings.heroTextBorder||visualDefaults.heroTextBorder);root.style.setProperty('--visual-hero-text-border-width',Math.min(6,Math.max(0,Number(visualSettings.heroTextBorderWidth??1)))+'px');root.style.setProperty('--hero-text-x',String(Math.min(100,Math.max(0,Number(visualSettings.heroTextX??0)))/100));root.style.setProperty('--hero-text-y',String(Math.min(100,Math.max(0,Number(visualSettings.heroTextY??100)))/100));$('#cartLaunch').hidden=visualSettings.cartEnabled===false;root.style.setProperty('--visual-page',visualSettings.page);root.style.setProperty('--visual-hero-text',visualSettings.heroText);root.style.setProperty('--visual-section-text',visualSettings.sectionText);root.style.setProperty('--visual-product-text',visualSettings.productText);root.style.setProperty('--visual-footer-text',visualSettings.footerText);root.style.setProperty('--visual-button',visualSettings.button);root.style.setProperty('--visual-heading-font',`"${visualSettings.headingFont||visualDefaults.headingFont}",serif`);root.style.setProperty('--visual-body-font',`"${visualSettings.bodyFont||visualDefaults.bodyFont}",sans-serif`);root.style.setProperty('--visual-product-font',`"${visualSettings.productFont||visualDefaults.productFont}",serif`);root.style.setProperty('--visual-background',visualSettings.backgroundImage?`url("${visualSettings.backgroundImage}")`:'none');root.style.setProperty('--visual-opacity',String(Number(visualSettings.opacity)/100));root.style.setProperty('--visual-bg-x',`${visualSettings.bgX}%`);root.style.setProperty('--visual-bg-y',`${visualSettings.bgY}%`);root.style.setProperty('--visual-bg-size',`${visualSettings.bgSize}%`);const menuTitleEl=$('.section-heading h2');if(menuTitleEl){menuTitleEl.textContent=String(visualSettings.menuTitle??visualDefaults.menuTitle).trim()||visualDefaults.menuTitle;menuTitleEl.hidden=Boolean(visualSettings.menuTitleHidden);}const menuEyebrowEl=$('.section-heading .eyebrow.dark');if(menuEyebrowEl){menuEyebrowEl.textContent=String(visualSettings.menuEyebrow??visualDefaults.menuEyebrow).trim()||visualDefaults.menuEyebrow;menuEyebrowEl.hidden=Boolean(visualSettings.menuEyebrowHidden);}const title=String(visualSettings.specificationsTitle||visualDefaults.specificationsTitle).trim()||visualDefaults.specificationsTitle;$('#detailIngredients').closest('.ingredients').querySelector('span').textContent=title.toLocaleUpperCase('pt-BR');$('#dishIngredients').closest('label').firstChild.textContent=title;}

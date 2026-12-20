@@ -84,7 +84,6 @@
   const publicPageUrl = new URL(location.href);
   publicPageUrl.hash = '';
   publicPageUrl.search = '';
-  publicPageUrl.searchParams.set('v', '6');
   const publicPageLink = publicPageUrl.href;
   // Use the published sharing cover as the default. The former
   // capa-whatsapp.jpg file is not part of this site and caused a 404 in the

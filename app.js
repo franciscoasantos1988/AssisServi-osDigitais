@@ -801,6 +801,21 @@
   $('#specialHoursList').addEventListener('click',event=>{const button=event.target.closest('[data-remove-special]');if(!button)return;business.specialHours=(business.specialHours||[]).filter(item=>item.date!==button.dataset.removeSpecial);renderSpecialHours();});
   const heroPositionControl=document.createElement('label');heroPositionControl.className='hero-position-control';heroPositionControl.innerHTML='Posição vertical da imagem <span class="position-labels"><span>Para cima</span><span id="heroPositionValue">50%</span><span>Para baixo</span></span><input id="heroPosition" type="range" min="0" max="100" value="50"><small>Ajuste o enquadramento da foto no topo.</small>';
   $('#editHeroImage').closest('label').after(heroPositionControl);
+  let heroImageDraft='';
+  $('#editHeroImage').addEventListener('change',async event=>{
+    const file=event.target.files[0];
+    heroImageDraft='';
+    if(!file)return;
+    if(file.size>8*1024*1024){event.target.value='';toast('A imagem deve ter até 8 MB.');return;}
+    try{
+      heroImageDraft=await compactImage(file,1600,0.86);
+      const hero=$('.hero');
+      hero.classList.add('has-custom-image');
+      hero.style.backgroundImage=`url("${heroImageDraft}")`;
+      hero.style.backgroundPosition=`center ${Number($('#heroPosition').value)}%`;
+      toast('Prévia ajustada no topo. Salve as configurações para guardar a foto.');
+    }catch(error){console.error('Não foi possível ajustar a foto do topo:',error);event.target.value='';toast('Não foi possível abrir essa imagem.');}
+  });
   const heroTransparencyControl=document.createElement('label');
   heroTransparencyControl.className='hero-position-control wide';
   heroTransparencyControl.innerHTML='Transparência da imagem do topo <span class="position-labels"><span>0%</span><span id="heroTransparencyValue">0%</span><span>100%</span></span><input id="heroTransparency" type="range" min="0" max="100" value="0"><small>Quanto maior o valor, mais transparente fica a imagem.</small>';
@@ -812,7 +827,7 @@
   });
   const mapsLabel=document.createElement('label');mapsLabel.innerHTML='Link da localização no Google Maps<input id="editMapsUrl" type="url" maxlength="500" inputmode="url" autocomplete="url" placeholder="https://maps.google.com/..." pattern="https://.*"><small>Cole o link de compartilhamento do Google Maps. Ele aparecerá no rodapé da página inicial.</small>';
   $('#identityForm').querySelector('.primary-button').before(mapsLabel);
-  $('#heroPosition').addEventListener('input',event=>{$('#heroPositionValue').textContent=`${event.target.value}%`;});
+  $('#heroPosition').addEventListener('input',event=>{$('#heroPositionValue').textContent=`${event.target.value}%`;$('.hero').style.backgroundPosition=`center ${event.target.value}%`;});
   const visualDefaults={page:'#f4ead8',heroText:'#fffaf0',sectionText:'#39231d',productText:'#39231d',footerText:'#765f50',button:'#a83220',backgroundImage:'',opacity:35,bgX:50,bgY:50,bgSize:100,headingFont:'Georgia',bodyFont:'Arial',productFont:'Georgia',specificationsTitle:'Especificações',menuTitle:'Nosso cardápio',menuTitleHidden:false,menuEyebrow:'PIZZAS ARTESANAIS',menuEyebrowHidden:false,heroEyebrowHidden:false,footerSloganHidden:false,cartEnabled:true};
   visualDefaults.heroTextBorder='#172343';
   visualDefaults.heroTextBorderWidth=1;
@@ -1017,7 +1032,7 @@
     $('#configPageColor').style.backgroundColor=$('#configPageColor').value;
   }
   $('#configForm').addEventListener('submit',event=>{const nextAppName=$('#configInstallAppName').value.trim();if(!nextAppName){event.preventDefault();event.stopImmediatePropagation();toast('Informe o nome do aplicativo.');return;}installAppName=nextAppName;localStorage.setItem('assisInstallAppName',JSON.stringify(installAppName));applyInstallAppName();business={...business,installAppName,ogTitle:business.name,mapsUrl:$('#editMapsUrl').value.trim()};localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));applyOgPreview();});
-  $('.admin-tabs [data-tab="config"]').addEventListener('click',()=>{fillConfigForm();$('#editMapsUrl').value=business.mapsUrl||'';$('#editHeroImage').value='';$('#visualBackgroundImage').value='';$('#heroPosition').value=business.heroPosition??50;$('#heroPositionValue').textContent=`${$('#heroPosition').value}%`;applyOgPreview();});
+  $('.admin-tabs [data-tab="config"]').addEventListener('click',()=>{fillConfigForm();$('#editMapsUrl').value=business.mapsUrl||'';$('#editHeroImage').value='';heroImageDraft='';$('#visualBackgroundImage').value='';$('#heroPosition').value=business.heroPosition??50;$('#heroPositionValue').textContent=`${$('#heroPosition').value}%`;applyOgPreview();});
   visualPanel.querySelector('#visualBackgroundImage').closest('label').insertAdjacentHTML('beforebegin','<label>Fonte dos títulos<select id="visualHeadingFont"><option value="Georgia">Georgia (clássica)</option><option value="Arial">Arial (simples)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Times New Roman">Times New Roman (elegante)</option></select></label><label>Fonte dos textos<select id="visualBodyFont"><option value="Arial">Arial (simples)</option><option value="Georgia">Georgia (clássica)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Verdana">Verdana (ampla)</option></select></label><label class="wide">Fonte dos nomes dos produtos<select id="visualProductFont"><option value="Georgia">Georgia (clássica)</option><option value="Arial">Arial (simples)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Times New Roman">Times New Roman (elegante)</option></select></label>');
   function applyVisualSettings(){const root=document.documentElement;root.style.setProperty('--visual-hero-text-border',visualSettings.heroTextBorder||visualDefaults.heroTextBorder);root.style.setProperty('--visual-hero-text-border-width',Math.min(6,Math.max(0,Number(visualSettings.heroTextBorderWidth??1)))+'px');root.style.setProperty('--hero-text-x',String(Math.min(100,Math.max(0,Number(visualSettings.heroTextX??0)))/100));root.style.setProperty('--hero-text-y',String(Math.min(100,Math.max(0,Number(visualSettings.heroTextY??100)))/100));$('#cartLaunch').hidden=visualSettings.cartEnabled===false;root.style.setProperty('--visual-page',visualSettings.page);root.style.setProperty('--visual-hero-text',visualSettings.heroText);root.style.setProperty('--visual-section-text',visualSettings.sectionText);root.style.setProperty('--visual-product-text',visualSettings.productText);root.style.setProperty('--visual-footer-text',visualSettings.footerText);root.style.setProperty('--visual-button',visualSettings.button);root.style.setProperty('--visual-heading-font',`"${visualSettings.headingFont||visualDefaults.headingFont}",serif`);root.style.setProperty('--visual-body-font',`"${visualSettings.bodyFont||visualDefaults.bodyFont}",sans-serif`);root.style.setProperty('--visual-product-font',`"${visualSettings.productFont||visualDefaults.productFont}",serif`);root.style.setProperty('--visual-background',visualSettings.backgroundImage?`url("${visualSettings.backgroundImage}")`:'none');root.style.setProperty('--visual-opacity',String(Number(visualSettings.opacity)/100));root.style.setProperty('--visual-bg-x',`${visualSettings.bgX}%`);root.style.setProperty('--visual-bg-y',`${visualSettings.bgY}%`);root.style.setProperty('--visual-bg-size',`${visualSettings.bgSize}%`);const menuTitleEl=$('.section-heading h2');if(menuTitleEl){menuTitleEl.textContent=String(visualSettings.menuTitle??visualDefaults.menuTitle).trim()||visualDefaults.menuTitle;menuTitleEl.hidden=Boolean(visualSettings.menuTitleHidden);}const menuEyebrowEl=$('.section-heading .eyebrow.dark');if(menuEyebrowEl){menuEyebrowEl.textContent=String(visualSettings.menuEyebrow??visualDefaults.menuEyebrow).trim()||visualDefaults.menuEyebrow;menuEyebrowEl.hidden=Boolean(visualSettings.menuEyebrowHidden);}const title=String(visualSettings.specificationsTitle||visualDefaults.specificationsTitle).trim()||visualDefaults.specificationsTitle;$('#detailIngredients').closest('.ingredients').querySelector('span').textContent=title.toLocaleUpperCase('pt-BR');$('#dishIngredients').closest('label').firstChild.textContent=title;}
   function applyFooterSloganSetting(){const slogan=$('#footerSlogan');if(slogan)slogan.hidden=Boolean(visualSettings.footerSloganHidden);const heroEyebrow=$('.hero .eyebrow');if(heroEyebrow)heroEyebrow.hidden=Boolean(visualSettings.heroEyebrowHidden);}
@@ -1058,7 +1073,7 @@
     const heroFile=$('#editHeroImage').files[0],backgroundFile=$('#visualBackgroundImage').files[0];
     try{
       if(backgroundFile){if(backgroundFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}visualSettings.backgroundImage=await compactImage(backgroundFile);}
-      if(heroFile){if(heroFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}business={...business,heroImage:await compactImage(heroFile),heroPosition:Number($('#heroPosition').value)};visualSettings.backgroundImage=business.heroImage;}
+      if(heroFile){if(heroFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}business={...business,heroImage:heroImageDraft||await compactImage(heroFile,1600,0.86),heroPosition:Number($('#heroPosition').value)};heroImageDraft=business.heroImage;visualSettings.backgroundImage=business.heroImage;}
       business={...business,installAppName,hideInstallPrompt,visualSettings:{...visualSettings}};
       localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
       localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));
@@ -1301,7 +1316,7 @@
           toast('A imagem deve ter até 8 MB.');
           return;
         }
-        newHeroImage = await compactImage(file);
+        newHeroImage = heroImageDraft || await compactImage(file,1600,0.86);
       }
       business = {
         ...business,
@@ -1317,6 +1332,7 @@
         heroTransparency: Number($('#heroTransparency').value),
         heroImage: newHeroImage
       };
+      heroImageDraft=newHeroImage;
       heroTransparencyPreview=null;
       localStorage.setItem('saborNordesteBusiness', JSON.stringify(business));
       applyOgPreview();
@@ -1329,6 +1345,7 @@
     }
   });
   $('#removeHeroImage').addEventListener('click', async () => {
+    heroImageDraft='';
     business = { ...business, heroImage: '', ogImage: business.ogImage || defaultOgImage };
     visualSettings.backgroundImage='';
     $('#editHeroImage').value = '';

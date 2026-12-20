@@ -546,6 +546,7 @@ function doPost(e) {
       const resetAt = currentCatalogResetAt(ss);
       if (Number(payload.business.resetAt) < resetAt) throw new Error('O sistema foi zerado. Atualize a página antes de salvar configurações.');
       writeChunkedData(getOrCreateSheet(ss, 'Configuracoes'), JSON.stringify({ ...payload.business, resetAt: resetAt || Number(payload.business.resetAt) || 0 }));
+      if (catalogRevision) CacheService.getScriptCache().put('catalog:' + catalogRevision, JSON.stringify({ status: 'ok' }), 21600);
     }
 
     if (payload.action === 'saveAppName' && typeof payload.appName === 'string') {

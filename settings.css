@@ -101,7 +101,6 @@ body{background:var(--visual-page,#e9e3d9)}.menu-shell{position:relative;isolati
 }
 @media(hover:none){.food-card:hover{transform:none;box-shadow:0 3px 12px #5c442010}}
 .share-tools{display:grid;gap:10px;margin:12px 0}.share-message-label textarea{min-height:84px;resize:vertical}.share-link-actions{display:flex;align-items:center;gap:10px;margin-top:0}.share-link-actions .primary-button{flex:1}.share-link-actions .text-button{padding:10px}
-@media(max-width:600px){.share-tools,.share-tools>label,.share-tools input,.share-tools textarea{box-sizing:border-box;min-width:0;width:100%}.share-link-actions{display:grid;grid-template-columns:1fr;gap:8px}.share-link-actions button{width:100%;min-height:44px;white-space:normal}}
 body{background:var(--visual-page,#f4ead8)}
 .menu-shell{background:color-mix(in srgb,var(--visual-page,#fff8ed) 78%,transparent)}
 .hero .brand,.hero .brand *,.hero-stamp{color:var(--visual-hero-text,#fffaf0)}

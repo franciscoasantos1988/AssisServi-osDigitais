@@ -1306,7 +1306,7 @@
         tagline: $('#editTagline').value.trim(),
         address: $('#editAddress').value.trim(),
         mapsUrl: $('#editMapsUrl').value.trim(),
-        ogImage: defaultOgImage,
+        ogImage: newHeroImage || defaultOgImage,
         ogTitle: $('#editBusinessName').value.trim(),
         whatsapp,
         deliveryFee: Number($('#editDeliveryFee').value),
@@ -1326,7 +1326,7 @@
     }
   });
   $('#removeHeroImage').addEventListener('click', async () => {
-    business = { ...business, heroImage: '' };
+    business = { ...business, heroImage: '', ogImage: defaultOgImage };
     visualSettings.backgroundImage='';
     $('#editHeroImage').value = '';
     try {
@@ -1347,11 +1347,24 @@
   $('#shareLaunch').addEventListener('click',async()=>{
     const shareData={title:business.name||document.title,text:`Confira a vitrine de ${business.name||'Assis Serviços Digitais'}`,url:location.href};
     if(navigator.share){
-      const coverUrl=business.ogImage||defaultOgImage;
+      const coverUrl=business.heroImage||business.ogImage||defaultOgImage;
       if(coverUrl&&window.File&&navigator.canShare){
         try{
-          const savedCover=localStorage.getItem('assisShareCoverData');
-          const response=await fetch(savedCover||coverUrl,{mode:savedCover?'cors':'cors',cache:'force-cache'});
+          let imageData=coverUrl;
+          const driveId=driveImageId(coverUrl);
+          if(driveId){
+            imageData=driveImageCache.get(driveId)||await readDrivePhoto(driveId);
+            if(!imageData?.startsWith('data:image/')){
+              const driveResponse=await fetch(catalogEndpoint('catalogImage',{fileId:driveId}),{cache:'no-store'});
+              if(!driveResponse.ok)throw new Error('Falha ao carregar foto do Drive');
+              const result=await driveResponse.json();
+              imageData=result.data;
+              if(!imageData?.startsWith('data:image/'))throw new Error('Foto do Drive indisponível');
+              void writeDrivePhoto(driveId,imageData);
+              driveImageCache.set(driveId,imageData);
+            }
+          }
+          const response=imageData.startsWith('data:image/')?await fetch(imageData):await fetch(imageData,{mode:'cors',cache:'force-cache'});
           if(!response.ok)throw new Error('Não foi possível carregar a capa salva.');
           const blob=await response.blob();
           const mime=blob.type||'image/jpeg';

@@ -85,7 +85,7 @@
   // capa-whatsapp.jpg file is not part of this site and caused a 404 in the
   // preview shown in the owner settings.
   const defaultOgImage = document.querySelector('meta[property="og:image"]')?.content || new URL('capa-compartilhamento-v2.jpg', location.href).href;
-  const legacyOgControls=document.createElement('div');legacyOgControls.className='og-settings';legacyOgControls.innerHTML='<h3>Capa e ícone do site</h3><p>Para trocar a imagem do WhatsApp, substitua <strong>capa-compartilhamento-v2.jpg</strong> na raiz do projeto e publique o site. Se a prévia antiga continuar, aumente o número de <strong>?v=</strong> nos dois endereços <strong>og:image</strong> do index.html. Para trocar o ícone, substitua <strong>icon.ico</strong> e publique o site.</p><div class="og-preview"><img id="ogImagePreview" alt="Imagem da prévia de divulgação"><span id="ogPreviewEmpty" hidden>Imagem indisponível</span><b id="ogTitlePreview"></b></div>';$('#identityForm').append(legacyOgControls);
+  const legacyOgControls=document.createElement('div');legacyOgControls.className='og-settings';legacyOgControls.innerHTML='<h3>Capa e ícone do site</h3><p>Use a foto do topo ou escolha outra. Baixe a capa pronta e substitua <strong>capa-compartilhamento-v2.jpg</strong> na raiz do projeto; depois publique a imagem no GitHub.</p><button id="useHeroAsShareCover" type="button" class="text-button">Usar imagem atual do topo</button><label>Ou escolha outra imagem<input id="shareCoverFile" type="file" accept="image/*"></label><button id="downloadShareCover" type="button" class="primary-button">Baixar capa pronta</button><p>Para trocar o ícone, substitua <strong>icon.ico</strong> e publique o site.</p><div class="og-preview"><img id="ogImagePreview" alt="Imagem da prévia de divulgação"><span id="ogPreviewEmpty" hidden>Imagem indisponível</span><b id="ogTitlePreview"></b></div>';$('#identityForm').append(legacyOgControls);
   function applyOgPreview() {
     const normalized = defaultOgImage;
     const imageMeta = document.querySelector('meta[property="og:image"]');
@@ -109,6 +109,31 @@
     }
   }
   applyOgPreview();
+  async function downloadPreparedShareCover(source){
+    try{
+      let file=source;
+      if(typeof source==='string'){
+        const response=await fetch(source);
+        if(!response.ok)throw new Error('Não foi possível abrir a imagem do topo.');
+        const blob=await response.blob();
+        file=new File([blob],'imagem-do-topo',{type:blob.type||'image/jpeg'});
+      }
+      const cover=await compactImage(file,1200,0.88,{width:1200,height:630});
+      const preview=$('#ogImagePreview');
+      preview.src=cover;preview.hidden=false;$('#ogPreviewEmpty').hidden=true;
+      const download=document.createElement('a');download.href=cover;download.download='capa-compartilhamento-v2.jpg';document.body.append(download);download.click();download.remove();
+      toast('Capa pronta. Publique capa-compartilhamento-v2.jpg no GitHub.');
+    }catch(error){console.error('Não foi possível preparar a capa:',error);toast('Não foi possível preparar essa imagem. Tente outra foto.');}
+  }
+  legacyOgControls.querySelector('#downloadShareCover').addEventListener('click',()=>{
+    const file=legacyOgControls.querySelector('#shareCoverFile').files[0];
+    if(!file){toast('Escolha uma imagem ou use a imagem do topo.');return;}
+    void downloadPreparedShareCover(file);
+  });
+  legacyOgControls.querySelector('#useHeroAsShareCover').addEventListener('click',()=>{
+    if(!business.heroImage){toast('Ainda não há uma imagem personalizada no topo.');return;}
+    void downloadPreparedShareCover(business.heroImage);
+  });
   if (business.name === 'ASSIS SERVIÇOS DIGITAIS') business.name = 'LANCHONETE SABOR DO NORDESTE';
   if (business.tagline.startsWith('Impressão, criatividade')) business.tagline = 'Pizzas artesanais com sabor e tradição nordestina.';
   let ownerPassword = localStorage.getItem('saborNordesteOwnerPassword') || '1410';

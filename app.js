@@ -902,6 +902,8 @@
         sessionStorage.setItem('assisCoverManagerKey',managerKey);
       }
       const image=await compactImage(file,1200,0.88,{width:1200,height:630});
+      // Keep a local copy for the native share sheet, which cannot fetch every Drive URL due to CORS.
+      localStorage.setItem('assisShareCoverData',image);
       const revision='cover_'+Date.now()+'_'+Math.random().toString(36).slice(2);
       await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveWhatsAppCover',revision,image,managerKey})});
       let result;
@@ -1344,8 +1346,24 @@
   $('#addToCart').addEventListener('click',()=>{const dish=dishes.find(item=>item.id===selectedDishId);if(!dish)return;if(!isSpecialCategory(dish.category)&&!isBusinessOpen()){renderBusinessHours();toast('A solicitação fica disponível durante o horário de funcionamento.');return;}if(!isDishAvailable(dish)){render();$('#foodDialog').close();toast('Este Especial do dia está fora do período programado.');return;}const existing=cart.find(item=>item.id===dish.id);if(existing)existing.quantity++;else cart.push({id:dish.id,name:dish.name,price:Number(dish.price),quantity:1});renderCart();$('#foodDialog').close();$('#cartDialog').showModal();});
   $('#shareLaunch').addEventListener('click',async()=>{
     const shareData={title:business.name||document.title,text:`Confira a vitrine de ${business.name||'Assis Serviços Digitais'}`,url:location.href};
-    if(navigator.share&&(!navigator.canShare||navigator.canShare(shareData))){
-      try{await navigator.share(shareData);return;}catch(error){if(error.name==='AbortError')return;console.warn('O compartilhamento nativo não ficou disponível; oferecendo cópia do link.',error);}
+    if(navigator.share){
+      const coverUrl=business.ogImage||defaultOgImage;
+      if(coverUrl&&window.File&&navigator.canShare){
+        try{
+          const savedCover=localStorage.getItem('assisShareCoverData');
+          const response=await fetch(savedCover||coverUrl,{mode:savedCover?'cors':'cors',cache:'force-cache'});
+          if(!response.ok)throw new Error('Não foi possível carregar a capa salva.');
+          const blob=await response.blob();
+          const mime=blob.type||'image/jpeg';
+          const extension=mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg';
+          const coverFile=new File([blob],`capa-vitrine.${extension}`,{type:mime});
+          const withCover={...shareData,files:[coverFile]};
+          if(navigator.canShare(withCover)){await navigator.share(withCover);return;}
+        }catch(error){if(error.name==='AbortError')return;console.warn('Não foi possível anexar a capa salva; compartilhando o link da vitrine.',error);}
+      }
+      if(!navigator.canShare||navigator.canShare(shareData)){
+        try{await navigator.share(shareData);return;}catch(error){if(error.name==='AbortError')return;console.warn('O compartilhamento nativo não ficou disponível; oferecendo cópia do link.',error);}
+      }
     }
     try{
       if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(shareData.url);toast('Link da vitrine copiado!');return;}

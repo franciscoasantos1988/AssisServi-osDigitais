@@ -84,6 +84,7 @@
   const publicPageUrl = new URL(location.href);
   publicPageUrl.hash = '';
   publicPageUrl.search = '';
+  publicPageUrl.searchParams.set('v', '6');
   const publicPageLink = publicPageUrl.href;
   // Use the published sharing cover as the default. The former
   // capa-whatsapp.jpg file is not part of this site and caused a 404 in the
@@ -821,7 +822,7 @@
   shareMessageInput.value=getShareMessage();
   copyShareLink.addEventListener('click',async()=>{try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(publicPageLink);else{shareLinkInput.focus();shareLinkInput.select();if(!document.execCommand('copy'))throw new Error('Cópia indisponível');}toast('Link copiado para divulgar!');}catch(error){console.error('Não foi possível copiar o link:',error);toast('Selecione e copie o link exibido.');shareLinkInput.focus();shareLinkInput.select();}});
   copyShareMessage.addEventListener('click',async()=>{shareMessageInput.value=getShareMessage();try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(shareMessageInput.value);else{shareMessageInput.focus();shareMessageInput.select();if(!document.execCommand('copy'))throw new Error('Cópia indisponível');}toast('Mensagem pronta copiada!');}catch(error){console.error('Não foi possível copiar a mensagem:',error);toast('Selecione e copie a mensagem exibida.');shareMessageInput.focus();shareMessageInput.select();}});
-  nativeShareLink.addEventListener('click',async()=>{const title=business.ogTitle||business.name||'Assis Serviços Digitais';if(!navigator.share){copyShareMessage.click();return;}try{await navigator.share({title,text:getShareMessage()});}catch(error){if(error.name!=='AbortError'){console.error('Não foi possível compartilhar a mensagem:',error);toast('Não foi possível abrir o compartilhamento.');}}});
+  nativeShareLink.addEventListener('click',async()=>{const title=business.ogTitle||business.name||'Assis Serviços Digitais';if(!navigator.share){copyShareMessage.click();return;}try{await navigator.share({title,text:'Confira meu catálogo atualizado:',url:publicPageLink});}catch(error){if(error.name!=='AbortError'){console.error('Não foi possível compartilhar a mensagem:',error);toast('Não foi possível abrir o compartilhamento.');}}});
   $('#identityForm .primary-button').before(shareTools);
   $('#heroPosition').addEventListener('input',event=>{$('#heroPositionValue').textContent=`${event.target.value}%`;});
   const visualDefaults={page:'#f4ead8',heroText:'#fffaf0',sectionText:'#39231d',productText:'#39231d',footerText:'#765f50',button:'#a83220',backgroundImage:'',opacity:35,bgX:50,bgY:50,bgSize:100,headingFont:'Georgia',bodyFont:'Arial',productFont:'Georgia',specificationsTitle:'Especificações',menuTitle:'Nosso cardápio',menuTitleHidden:false,menuEyebrow:'PIZZAS ARTESANAIS',menuEyebrowHidden:false,heroEyebrowHidden:false,footerSloganHidden:false,cartEnabled:true};

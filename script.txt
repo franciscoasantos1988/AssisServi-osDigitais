@@ -75,7 +75,7 @@ function initializeGitHubCoverPublishing() {
 // Verifica periodicamente a capa do Drive e publica uma copia no GitHub Pages.
 function publishWhatsAppCoverToGitHub() {
   const lock = LockService.getScriptLock();
-  if (!lock.tryLock(1000)) return;
+  lock.waitLock(10000);
   const props = PropertiesService.getScriptProperties();
   try {
     const settings = githubCoverSettings();
@@ -94,7 +94,7 @@ function publishWhatsAppCoverToGitHub() {
     let html = Utilities.newBlob(Utilities.base64Decode(index.data.content.replace(/\s/g, ''))).getDataAsString('UTF-8');
     html = replaceCoverMeta(html, 'og:image', settings.pagesUrl + filename);
     html = replaceCoverMeta(html, 'og:image:secure_url', settings.pagesUrl + filename);
-    html = replaceCoverMeta(html, 'og:url', settings.pagesUrl);
+    html = replaceCoverMeta(html, 'og:url', settings.pagesUrl + '?capa=' + digest.slice(0, 16));
     const existing = githubCoverRequest(settings, filename + '?ref=' + encodeURIComponent(settings.branch));
     if (existing.code === 404) {
       const upload = githubCoverRequest(settings, filename, 'put', {
@@ -518,6 +518,7 @@ function doPost(e) {
         throw new Error('Informe a chave de gerenciamento do Google Drive para publicar a capa.');
       }
       const imageUrl = saveWhatsAppCover(payload.image);
+      const imageVersion = coverDigest(Utilities.base64Decode(payload.image.split(',')[1])).slice(0, 16);
       if (githubCoverConfigured()) {
         coverProps.setProperty('GITHUB_COVER_APPROVED_DIGEST', coverDigest(Utilities.base64Decode(payload.image.split(',')[1])));
         coverProps.setProperty('GITHUB_COVER_STATUS', 'Aguardando publicacao automatica.');
@@ -526,8 +527,15 @@ function doPost(e) {
       const current = readChunkedData(configSheet);
       const config = current ? JSON.parse(current) : {};
       config.ogImage = imageUrl;
+      config.ogImageVersion = imageVersion;
       writeChunkedData(configSheet, JSON.stringify(config));
-      CacheService.getScriptCache().put('catalog:' + catalogRevision, JSON.stringify({ status: 'ok', imageUrl: imageUrl, githubAuto: githubCoverConfigured() }), 21600);
+      if (githubCoverConfigured()) {
+        // Publish now instead of waiting for the five-minute background trigger.
+        // Release the request lock so the publisher can acquire the script lock.
+        lock.releaseLock();
+        publishWhatsAppCoverToGitHub();
+      }
+      CacheService.getScriptCache().put('catalog:' + catalogRevision, JSON.stringify({ status: 'ok', imageUrl: imageUrl, imageVersion: imageVersion, githubAuto: githubCoverConfigured() }), 21600);
     }
     if (payload.action === 'manageDriveAccount' && catalogRevision) {
       manageDriveAccount(payload);

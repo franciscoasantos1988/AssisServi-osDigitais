@@ -389,7 +389,9 @@
   }
   function driveImageId(ref){
     const match=typeof ref==='string'&&ref.match(/^drive:([A-Za-z0-9_-]+(?::[A-Za-z0-9_-]+)?)$/);
-    return match?match[1]:null;
+    if(match)return match[1];
+    try{const url=new URL(ref);if(url.hostname==='drive.google.com'&&url.pathname==='/thumbnail')return url.searchParams.get('id');}catch(error){}
+    return null;
   }
   function dishImageSource(ref,load=true){
     const id=driveImageId(ref);
@@ -916,9 +918,10 @@
       }
       if(result?.status!=='ok')throw new Error(result?.message||'A planilha não confirmou o salvamento.');
       business={...business,ogImage:result.imageUrl};
+      if(result.imageVersion){business.ogImageVersion=result.imageVersion;localStorage.setItem('assisShareCoverDataVersion',result.imageVersion);}
       localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
       applyOgPreview();
-      status.textContent=result.githubAuto?'Capa salva. Atualizando a imagem do link…':'Capa salva no Google Drive. A atualização da prévia do WhatsApp não está ativada.';
+      status.textContent=result.githubAuto?'Capa salva e publicada. Use “Compartilhar vitrine” para enviar o link atualizado.':'Capa salva no Google Drive. A atualização da prévia do WhatsApp não está ativada.';
       legacyOgControls.querySelector('#shareCoverFile').value='';
     }catch(error){console.error('Não foi possível salvar a capa do link:',error);status.textContent=error.message||'Não foi possível salvar a imagem.';}
     finally{button.disabled=false;}
@@ -1306,7 +1309,7 @@
         tagline: $('#editTagline').value.trim(),
         address: $('#editAddress').value.trim(),
         mapsUrl: $('#editMapsUrl').value.trim(),
-        ogImage: newHeroImage || defaultOgImage,
+        ogImage: business.ogImage || defaultOgImage,
         ogTitle: $('#editBusinessName').value.trim(),
         whatsapp,
         deliveryFee: Number($('#editDeliveryFee').value),
@@ -1326,7 +1329,7 @@
     }
   });
   $('#removeHeroImage').addEventListener('click', async () => {
-    business = { ...business, heroImage: '', ogImage: defaultOgImage };
+    business = { ...business, heroImage: '', ogImage: business.ogImage || defaultOgImage };
     visualSettings.backgroundImage='';
     $('#editHeroImage').value = '';
     try {
@@ -1345,9 +1348,12 @@
   $('#checkoutWhatsapp').addEventListener('click',()=>{cart=[];renderCart();});
   $('#addToCart').addEventListener('click',()=>{const dish=dishes.find(item=>item.id===selectedDishId);if(!dish)return;if(!isSpecialCategory(dish.category)&&!isBusinessOpen()){renderBusinessHours();toast('A solicitação fica disponível durante o horário de funcionamento.');return;}if(!isDishAvailable(dish)){render();$('#foodDialog').close();toast('Este Especial do dia está fora do período programado.');return;}const existing=cart.find(item=>item.id===dish.id);if(existing)existing.quantity++;else cart.push({id:dish.id,name:dish.name,price:Number(dish.price),quantity:1});renderCart();$('#foodDialog').close();$('#cartDialog').showModal();});
   $('#shareLaunch').addEventListener('click',async()=>{
-    const shareData={title:business.name||document.title,text:`Confira a vitrine de ${business.name||'Assis Serviços Digitais'}`,url:location.href};
+    const sharedUrl=new URL(location.href);
+    if(business.ogImageVersion)sharedUrl.searchParams.set('capa',business.ogImageVersion);
+    const shareData={title:business.name||document.title,text:`Confira a vitrine de ${business.name||'Assis Serviços Digitais'}`,url:sharedUrl.href};
     if(navigator.share){
-      const coverUrl=business.heroImage||business.ogImage||defaultOgImage;
+      const localCover=business.ogImageVersion&&localStorage.getItem('assisShareCoverDataVersion')===business.ogImageVersion?localStorage.getItem('assisShareCoverData'):'';
+      const coverUrl=localCover||business.ogImage||business.heroImage||defaultOgImage;
       if(coverUrl&&window.File&&navigator.canShare){
         try{
           let imageData=coverUrl;

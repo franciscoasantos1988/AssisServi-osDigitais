@@ -1309,6 +1309,18 @@
   $('#orderMode').addEventListener('change',renderCart);
   $('#checkoutWhatsapp').addEventListener('click',()=>{cart=[];renderCart();});
   $('#addToCart').addEventListener('click',()=>{const dish=dishes.find(item=>item.id===selectedDishId);if(!dish)return;if(!isSpecialCategory(dish.category)&&!isBusinessOpen()){renderBusinessHours();toast('A solicitação fica disponível durante o horário de funcionamento.');return;}if(!isDishAvailable(dish)){render();$('#foodDialog').close();toast('Este Especial do dia está fora do período programado.');return;}const existing=cart.find(item=>item.id===dish.id);if(existing)existing.quantity++;else cart.push({id:dish.id,name:dish.name,price:Number(dish.price),quantity:1});renderCart();$('#foodDialog').close();$('#cartDialog').showModal();});
+  $('#shareLaunch').addEventListener('click',async()=>{
+    const shareData={title:business.name||document.title,text:`Confira a vitrine de ${business.name||'Assis Serviços Digitais'}`,url:location.href};
+    if(navigator.share&&(!navigator.canShare||navigator.canShare(shareData))){
+      try{await navigator.share(shareData);return;}catch(error){if(error.name==='AbortError')return;console.warn('O compartilhamento nativo não ficou disponível; oferecendo cópia do link.',error);}
+    }
+    try{
+      if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(shareData.url);toast('Link da vitrine copiado!');return;}
+      const field=document.createElement('textarea');field.value=shareData.url;field.setAttribute('readonly','');field.style.position='fixed';field.style.left='-9999px';document.body.append(field);field.focus();field.select();field.setSelectionRange(0,field.value.length);
+      const copied=document.execCommand('copy');field.remove();if(copied){toast('Link da vitrine copiado!');return;}
+    }catch(error){console.warn('A cópia automática do link não ficou disponível.',error);}
+    window.prompt('Copie o link da vitrine para compartilhar:',shareData.url);
+  });
   $('#cartLaunch').addEventListener('click',()=>{renderCart();$('#cartDialog').showModal();});
   $('#cartItems').addEventListener('click',event=>{const plus=event.target.closest('[data-cart-plus]');const minus=event.target.closest('[data-cart-minus]');const id=plus?.dataset.cartPlus||minus?.dataset.cartMinus;if(!id)return;const item=cart.find(entry=>entry.id===id);if(!item)return;if(plus)item.quantity++;else if(item.quantity>1)item.quantity--;else cart=cart.filter(entry=>entry.id!==id);renderCart();});
   const visualForm=$('#visualForm');

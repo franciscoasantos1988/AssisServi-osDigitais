@@ -1,0 +1,31 @@
+PASSO 3 — CRIAR UMA CONTA E HOSPEDAR O SITE NO GITHUB PAGES
+
+CRIAR A CONTA E O REPOSITÓRIO
+
+1. Acesse https://github.com/ e crie uma conta ou entre na conta que será dona do site.
+2. Clique em New repository.
+3. Dê um nome ao repositório, por exemplo AssisServi-osDigitais.
+4. Deixe o repositório público se a conta usar o plano gratuito do GitHub.
+5. Crie o repositório.
+
+ENVIAR OS ARQUIVOS DO SITE
+
+1. Abra o repositório no GitHub.
+2. Clique em Add file > Upload files.
+3. Envie os arquivos que formam o site: index.html, app.js, styles.css, settings.css, service-worker.js, manifest.webmanifest, icon.ico e capa-compartilhamento-v2.jpg.
+4. Não envie senhas, chaves de gerenciamento nem chaves de conexão.
+5. Clique em Commit changes.
+
+ATIVAR O GITHUB PAGES
+
+1. No repositório, abra Settings > Pages.
+2. Em Build and deployment, escolha Deploy from a branch.
+3. Selecione a branch main e a pasta /(root), se os arquivos estiverem na raiz.
+4. Clique em Save.
+5. Aguarde a publicação e abra o endereço mostrado na página Pages.
+
+ATUALIZAR O SITE
+
+Quando mudar arquivos, envie os novos arquivos ao mesmo repositório e confirme o commit. O GitHub Pages pode levar alguns minutos para publicar as alterações.
+
+Se o repositório estiver em uma conta diferente da conta atual, o endereço do site muda. Confira a URL publicada e mantenha o endereço de compartilhamento atualizado.

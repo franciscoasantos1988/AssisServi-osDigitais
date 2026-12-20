@@ -1,0 +1,23 @@
+PASSO 4 — TROCAR A CAPA DO LINK E O ÍCONE
+
+CAPA DO LINK DE COMPARTILHAMENTO
+
+1. Prepare uma imagem horizontal. O ideal para o cartão de compartilhamento é 1200 x 630 pixels.
+2. Substitua capa-compartilhamento-v2.jpg na raiz do projeto pela imagem nova, mantendo esse nome.
+3. Abra index.html e localize as duas linhas og:image e og:image:secure_url.
+4. Aumente a versão no final dos endereços. Exemplo: ?v=5 passa para ?v=6.
+5. Confirme que as duas linhas têm o mesmo endereço e o mesmo número de versão.
+6. Abra app.js, procure publicPageUrl.searchParams.set('v', '5') e troque o 5 pelo mesmo número novo, por exemplo 6.
+7. Envie index.html, app.js e capa-compartilhamento-v2.jpg ao GitHub e publique o site.
+8. Na área Config > Integrações, copie a “Mensagem pronta para divulgar” e use essa mensagem nova no WhatsApp. Ela já contém o link atualizado.
+
+Se o WhatsApp ainda mostrar a imagem antiga, abra https://developers.facebook.com/tools/debug/, cole o link público do site, clique em Depurar e depois em Raspar novamente. A Meta pode manter prévias em cache e mensagens antigas não são atualizadas.
+
+ÍCONE DO SITE E DO APLICATIVO
+
+1. Prepare o novo ícone no formato .ico.
+2. Substitua icon.ico na raiz do projeto.
+3. Envie icon.ico ao GitHub e publique o site.
+4. Feche e abra o navegador. Ícones de atalhos já instalados podem continuar em cache; remova o atalho antigo e instale novamente se necessário.
+
+O index.html usa capa-compartilhamento-v2.jpg para a prévia do link e icon.ico para o ícone. Trocar um arquivo não troca o outro.

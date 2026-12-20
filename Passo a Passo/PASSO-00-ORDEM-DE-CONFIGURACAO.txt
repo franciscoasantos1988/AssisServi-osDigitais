@@ -1,0 +1,24 @@
+GUIAS DO CATÁLOGO
+
+Siga estes arquivos em ordem:
+
+PASSO-01-APPS-SCRIPT-PRINCIPAL.txt
+Configura a planilha, o Apps Script principal, o Drive principal e a implantação /exec.
+
+PASSO-02-CONECTAR-DRIVE-ADICIONAL.txt
+Conecta outra conta Google Drive para armazenar novas fotos.
+
+PASSO-03-PUBLICAR-NO-GITHUB-PAGES.txt
+Cria o repositório e publica os arquivos do site.
+
+PASSO-04-TROCAR-CAPA-E-ICONE.txt
+Troca a imagem de compartilhamento do WhatsApp e o arquivo icon.ico.
+
+PASSO-05-TRANSFERIR-PARA-OUTRA-PESSOA.txt
+Muda o backend principal para outra conta Google e aponta o site para a nova URL.
+
+PASSO-06-ZERAR-SISTEMA-ATUAL.txt
+Apaga os produtos, as configurações e as fotos armazenadas no Drive do sistema atual.
+
+PASSO-A-PASSO-GOOGLE-DRIVE.txt
+Guia mais detalhado sobre as contas principais e adicionais do Drive.

@@ -1,0 +1,29 @@
+PASSO 5 — ENTREGAR O SISTEMA PARA OUTRA PESSOA
+
+Para a conta Google da outra pessoa ser o Drive principal, ela precisa ter o Apps Script principal na conta dela. Pausar o Drive antigo não transfere a propriedade do Apps Script.
+
+PREPARAR O BACKEND NOVO
+
+1. Na conta Google da pessoa nova, crie uma planilha para o catálogo.
+2. Na planilha, abra Extensões > Apps Script.
+3. Cole script.txt, salve e execute authorizeCatalogDrive.
+4. Execute initializeDriveManager e guarde a nova chave de gerenciamento.
+5. Publique o projeto como Aplicativo da Web, executado como a pessoa nova.
+6. Copie a nova URL terminada em /exec.
+
+APONTAR O SITE PARA OS ENDEREÇOS NOVOS
+
+1. Abra app.js no projeto do site.
+2. No começo do arquivo, substitua o valor de FIXED_API_URL pela URL /exec nova.
+3. Abra index.html e procure og:image, og:image:secure_url e og:url.
+4. Troque realmec61.github.io pelo endereço GitHub Pages novo. Mantenha o caminho do repositório e o nome do arquivo da capa.
+5. Confirme que og:image e og:image:secure_url usam o mesmo endereço da capa. Aumente o número depois de ?v= para evitar a prévia antiga em cache.
+6. Salve e publique app.js, index.html e capa-compartilhamento-v2.jpg no repositório do GitHub Pages novo.
+7. Abra o site atualizado e confirme que a vitrine começa vazia.
+8. A pessoa nova configura nome, endereço, fotos e demais opções pelo painel do catálogo.
+
+ENTREGAR O SITE
+
+Se a pessoa também vai administrar o GitHub Pages, transfira o repositório para a conta dela ou crie um repositório novo. O GitHub Pages não troca automaticamente os endereços gravados em index.html. Não envie chaves privadas no repositório.
+
+As fotos e os dados que ainda estão no Drive antigo não passam para a conta nova automaticamente. Faça uma cópia separada se quiser conservar algo; caso contrário, o backend novo começa sem os dados antigos.

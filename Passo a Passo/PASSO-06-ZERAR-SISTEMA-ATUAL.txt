@@ -1,0 +1,17 @@
+PASSO 6 — ZERAR O SISTEMA ATUAL
+
+Antes de usar, publique a versão atual de app.js no GitHub Pages, script.txt no Apps Script principal e drive-conta-adicional.txt em cada Apps Script adicional conectado.
+
+1. Abra o site e entre na área do proprietário.
+2. Acesse Configurações > Outras opções.
+3. Clique em Zerar sistema e contas do Google Drive.
+4. Confirme com a senha da área restrita.
+5. Confirme a ação de exclusão.
+6. Informe a chave de gerenciamento do Apps Script principal, se for solicitada.
+7. Aguarde a página recarregar.
+
+O reset apaga os produtos e configurações da planilha, move para a lixeira as fotos das pastas Fotos do catalogo conectadas, desconecta contas adicionais e desativa o Drive principal no catálogo.
+
+O reset não apaga arquivos estáticos do repositório, como index.html, capa-compartilhamento-v2.jpg e icon.ico. As fotos do Drive vão para a lixeira, não são excluídas permanentemente.
+
+Depois do reset, execute initializeDriveManager no Apps Script principal para criar uma chave nova antes de conectar contas novamente.

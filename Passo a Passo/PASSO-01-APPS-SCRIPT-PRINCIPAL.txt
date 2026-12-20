@@ -1,0 +1,33 @@
+PASSO 1 — CONFIGURAR O APPS SCRIPT PRINCIPAL
+
+Use este arquivo na conta Google que será dona do Drive principal do sistema.
+O Apps Script principal precisa estar ligado à planilha que guardará produtos e configurações.
+
+CONFIGURAR OU ATUALIZAR O PROJETO
+
+1. Abra a planilha Google do catálogo.
+2. Acesse Extensões > Apps Script.
+3. Abra script.txt deste projeto e copie todo o conteúdo.
+4. Cole no editor do Apps Script, substituindo o código anterior, e salve.
+5. Na lista de funções, escolha authorizeCatalogDrive e clique em Executar.
+6. Autorize o acesso ao Google Drive.
+7. Escolha initializeDriveManager e clique em Executar.
+8. Autorize se o Google pedir e copie a chave exibida no Registro de execução.
+9. Abra Implantar > Gerenciar implantações.
+10. Edite a implantação principal, escolha Nova versão e clique em Implantar.
+11. Se for uma instalação nova, use Implantar > Nova implantação > Aplicativo da Web.
+12. Configure Executar como: Eu. Em acesso, escolha Qualquer pessoa, se essa opção estiver disponível.
+13. Clique em Implantar, autorize e guarde a URL terminada em /exec.
+
+IMPORTANTE
+
+- Use script.txt somente no projeto principal ligado à planilha do catálogo.
+- A URL /exec é colocada manualmente em FIXED_API_URL no começo de app.js.
+- Depois de trocar FIXED_API_URL, publique o site no GitHub Pages.
+- A chave de gerenciamento é privada. Não a publique no GitHub nem no site.
+- Se a implantação principal já existe, publicar como Nova versão mantém a mesma URL.
+
+FUNÇÕES PRINCIPAIS
+
+- authorizeCatalogDrive: autoriza e prepara o acesso ao Drive.
+- initializeDriveManager: cria ou mostra a chave de gerenciamento das contas.

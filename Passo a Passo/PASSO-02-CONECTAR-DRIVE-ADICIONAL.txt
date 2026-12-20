@@ -1,0 +1,38 @@
+PASSO 2 — CONECTAR OUTRA CONTA GOOGLE DRIVE
+
+Use esta etapa para adicionar um Drive extra ao catálogo. A conta adicional guarda fotos novas e continua permitindo que o sistema leia as fotos salvas nela.
+
+PREPARAR A CONTA ADICIONAL
+
+1. Entre no Google da conta que será adicionada.
+2. Acesse https://script.google.com/ e crie um projeto Apps Script.
+3. Abra drive-conta-adicional.txt deste projeto.
+4. Copie todo o conteúdo, cole no projeto novo e salve.
+5. Selecione initializeDriveWorker e clique em Executar.
+6. Autorize o acesso ao Google Drive dessa conta.
+7. Copie a chave exibida no Registro de execução.
+8. Acesse Implantar > Nova implantação.
+9. Escolha Aplicativo da Web.
+10. Em Executar como, escolha Eu. Em acesso, escolha Qualquer pessoa, se disponível.
+11. Clique em Implantar, autorize e copie a URL que termina em /exec.
+
+CONECTAR NO CATÁLOGO
+
+1. Abra a área do proprietário do site.
+2. Entre em Configurações > Contas Google Drive.
+3. Digite a chave de gerenciamento do Apps Script principal.
+4. Informe um nome para esta conta, por exemplo Drive 2.
+5. Cole a URL /exec do Apps Script adicional.
+6. Cole a chave de conexão criada por initializeDriveWorker nessa mesma conta.
+7. Clique em Conectar conta Google Drive.
+8. Confira se a conta aparece como ativa.
+9. Se quiser que novas fotos sejam gravadas primeiro nela, clique em Usar primeiro.
+
+LEMBRETES
+
+- script.txt vai no Apps Script principal.
+- drive-conta-adicional.txt vai em cada conta adicional.
+- URL e chave de conexão precisam ser da mesma conta adicional.
+- A chave de gerenciamento pertence ao Apps Script principal.
+- Não publique chaves no GitHub.
+- Pausar uma conta impede novos envios, mas as fotos antigas continuam nessa conta.

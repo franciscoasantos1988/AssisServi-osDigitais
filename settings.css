@@ -45,7 +45,7 @@ body{background:var(--visual-page,#e9e3d9)}.menu-shell{position:relative;isolati
   body{background:var(--cream)}
   .menu-shell{width:100%;min-height:100svh;min-height:100dvh;box-shadow:none;padding-bottom:env(safe-area-inset-bottom)}
   .menu-shell::before{background-size:cover}
-  .hero{height:clamp(300px,58svh,390px);padding:30px 22px calc(27px + env(safe-area-inset-bottom));background-position:center 52%}
+  .hero{height:clamp(280px,58svh,390px);padding:30px 22px calc(27px + env(safe-area-inset-bottom));background-size:cover;background-position:center 52%;background-repeat:no-repeat}
   .owner-button{top:max(16px,env(safe-area-inset-top));left:16px;min-height:42px;padding:0 13px}
   .hero-stamp{right:17px;top:max(18px,env(safe-area-inset-top));width:51px;height:51px}
   .brand{max-width:100%;padding-right:6px}
@@ -100,7 +100,6 @@ body{background:var(--visual-page,#e9e3d9)}.menu-shell{position:relative;isolati
   .open-badge{max-width:100%}
 }
 @media(hover:none){.food-card:hover{transform:none;box-shadow:0 3px 12px #5c442010}}
-.share-tools{display:grid;gap:10px;margin:12px 0}.share-message-label textarea{min-height:84px;resize:vertical}.share-link-actions{display:flex;align-items:center;gap:10px;margin-top:0}.share-link-actions .primary-button{flex:1}.share-link-actions .text-button{padding:10px}
 body{background:var(--visual-page,#f4ead8)}
 .menu-shell{background:color-mix(in srgb,var(--visual-page,#fff8ed) 78%,transparent)}
 .hero .brand,.hero .brand *,.hero-stamp{color:var(--visual-hero-text,#fffaf0)}
@@ -180,3 +179,10 @@ footer,footer p{color:var(--visual-footer-text,#765f50)}
 .cover-upload details{margin-top:8px}
 .cover-upload summary{cursor:pointer}
 .drive-account-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:8px 0;padding:11px;border:1px solid var(--line);border-radius:9px;background:#fff}.drive-account-row strong{flex:1 1 100%;color:var(--ink);font-size:13px}.drive-account-row small{flex:1 1 100%;color:var(--muted);font-size:11px}.drive-account-row .drive-account-toggle{min-height:36px;padding:8px 11px;border:1px solid #a83220;border-radius:7px;background:#a83220;color:#fff;font-weight:700;text-decoration:none}.drive-account-row .drive-account-toggle.is-paused{border-color:#b42318;background:#b42318;color:#fff}.drive-account-row .drive-account-toggle.is-active{border-color:#287447;background:#287447;color:#fff}.drive-account-row .drive-account-toggle:hover{filter:brightness(.92)}
+.hero{height:clamp(260px,52vw,430px);background-size:cover;background-position:center var(--hero-image-y,53%);background-repeat:no-repeat}
+@media(min-width:601px){.menu-shell{width:min(100%,760px)}.hero{height:clamp(300px,42vw,460px);padding-left:clamp(27px,5vw,54px);padding-right:clamp(27px,5vw,54px)}}
+/* Mantém a capa proporcional à altura útil do celular, mesmo após os ajustes de desktop. */
+@media(max-width:600px){
+  .menu-shell{width:100%;max-width:none;min-height:100svh;min-height:100dvh}
+  .hero{width:100%;height:clamp(280px,58svh,390px);background-size:cover;background-position:center var(--hero-image-y,53%);padding-left:clamp(20px,6vw,30px);padding-right:clamp(20px,6vw,30px)}
+}

@@ -83,7 +83,7 @@
   let business = {...defaultBusiness,...read('saborNordesteBusiness', {})};
   const publicPageUrl = new URL(location.href);
   publicPageUrl.hash = '';
-  publicPageUrl.searchParams.set('v', '5');
+  publicPageUrl.search = '';
   const publicPageLink = publicPageUrl.href;
   // Use the published sharing cover as the default. The former
   // capa-whatsapp.jpg file is not part of this site and caused a 404 in the

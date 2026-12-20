@@ -442,8 +442,8 @@
   function render(){
     const hero=$('.hero');
     hero.classList.toggle('has-custom-image',Boolean(business.heroImage));
-    hero.style.backgroundImage=business.heroImage?`url("${business.heroImage}")`:business.resetAt?'none':'';
-    hero.style.backgroundPosition=`center ${Number(business.heroPosition??50)}%`;
+    updateHeroPhoto(business.heroImage,Number(business.heroPositionX??50),Number(business.heroPosition??50),Number(business.heroZoom??100));
+    hero.style.backgroundImage=business.heroImage?'none':business.resetAt?'none':'';
     hero.style.setProperty('--hero-transparency',String((heroTransparencyPreview??Math.min(100,Math.max(0,Number(business.heroTransparency)||0)))/100));
     $('#businessName').innerHTML=esc(business.name).replace(/\s+/, '<br><em>')+'</em>';
     $('.brand p').textContent=business.tagline;
@@ -478,6 +478,15 @@
         <div class="food-bottom"><strong class="food-price">${money(dish.price)}</strong><span class="food-more" aria-hidden="true">+</span></div></div>
       </article>`;
     }).join(''):`<div class="empty-state"><b>${query?'Nenhum resultado encontrado':'Novidades em breve'}</b>${query?'Tente buscar outro produto ou serviço.':'Ainda não há itens nesta categoria.'}</div>`;
+  }
+  function updateHeroPhoto(source=business.heroImage,x=Number(business.heroPositionX??50),y=Number(business.heroPosition??50),zoom=Number(business.heroZoom??100)){
+    const hero=$('.hero'),photo=$('#heroPhoto');
+    const hasImage=Boolean(source);
+    hero.classList.toggle('has-custom-image',hasImage);
+    photo.hidden=!hasImage;
+    if(hasImage&&photo.getAttribute('src')!==source)photo.src=source;
+    photo.style.objectPosition=`${x}% ${y}%`;
+    photo.style.transform=`scale(${Math.max(100,Math.min(200,zoom))/100})`;
   }
   function scheduleTime(value,isEnd=false){
     if(value instanceof Date)return value.getTime();
@@ -799,7 +808,7 @@
   function renderSpecialHours(){const items=business.specialHours||[];$('#specialHoursList').innerHTML=items.length?items.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(item=>`<div class="special-hour-row"><span><b>${new Date(`${item.date}T12:00:00`).toLocaleDateString('pt-BR')}</b><small>${item.closed?'Fechado':`${item.openTime} às ${item.closeTime}`}</small></span><button type="button" data-remove-special="${esc(item.date)}" aria-label="Remover horário especial">Remover</button></div>`).join(''):'<p class="special-hours-empty">Nenhuma data especial cadastrada.</p>';}
   $('#addSpecialHours').addEventListener('click',()=>{const date=$('#specialDate').value;const openTime=$('#specialOpen').value;const closeTime=$('#specialClose').value;if(!date){toast('Escolha a data especial.');return;}if(!openTime||!closeTime){toast('Informe os horários de abertura e fechamento.');return;}business.specialHours=business.specialHours||[];business.specialHours=business.specialHours.filter(item=>item.date!==date);business.specialHours.push({date,openTime,closeTime,closed:false});$('#specialDate').value='';$('#specialOpen').value='';$('#specialClose').value='';renderSpecialHours();});
   $('#specialHoursList').addEventListener('click',event=>{const button=event.target.closest('[data-remove-special]');if(!button)return;business.specialHours=(business.specialHours||[]).filter(item=>item.date!==button.dataset.removeSpecial);renderSpecialHours();});
-  const heroPositionControl=document.createElement('label');heroPositionControl.className='hero-position-control';heroPositionControl.innerHTML='Posição vertical da imagem <span class="position-labels"><span>Para cima</span><span id="heroPositionValue">50%</span><span>Para baixo</span></span><input id="heroPosition" type="range" min="0" max="100" value="50"><small>Ajuste o enquadramento da foto no topo.</small>';
+  const heroPositionControl=document.createElement('label');heroPositionControl.className='hero-position-control wide';heroPositionControl.innerHTML='Ajustar a foto dentro do quadro do topo<div class="hero-crop-control"><span>Esquerda / direita</span><input id="heroPositionX" type="range" min="0" max="100" value="50"><span>Para cima / baixo</span><input id="heroPosition" type="range" min="0" max="100" value="50"><span>Aproximar / afastar</span><input id="heroZoom" type="range" min="100" max="200" value="100"><small id="heroPositionValue">Centralizada · zoom 100%</small><small>Arraste os controles e confira o enquadramento no topo da vitrine.</small></div>';
   $('#editHeroImage').closest('label').after(heroPositionControl);
   let heroImageDraft='';
   $('#editHeroImage').addEventListener('change',async event=>{
@@ -810,9 +819,7 @@
     try{
       heroImageDraft=await compactImage(file,1600,0.86);
       const hero=$('.hero');
-      hero.classList.add('has-custom-image');
-      hero.style.backgroundImage=`url("${heroImageDraft}")`;
-      hero.style.backgroundPosition=`center ${Number($('#heroPosition').value)}%`;
+      updateHeroPhoto(heroImageDraft,Number($('#heroPositionX').value),Number($('#heroPosition').value),Number($('#heroZoom').value));
       toast('Prévia ajustada no topo. Salve as configurações para guardar a foto.');
     }catch(error){console.error('Não foi possível ajustar a foto do topo:',error);event.target.value='';toast('Não foi possível abrir essa imagem.');}
   });
@@ -827,7 +834,11 @@
   });
   const mapsLabel=document.createElement('label');mapsLabel.innerHTML='Link da localização no Google Maps<input id="editMapsUrl" type="url" maxlength="500" inputmode="url" autocomplete="url" placeholder="https://maps.google.com/..." pattern="https://.*"><small>Cole o link de compartilhamento do Google Maps. Ele aparecerá no rodapé da página inicial.</small>';
   $('#identityForm').querySelector('.primary-button').before(mapsLabel);
-  $('#heroPosition').addEventListener('input',event=>{$('#heroPositionValue').textContent=`${event.target.value}%`;$('.hero').style.backgroundPosition=`center ${event.target.value}%`;});
+  for(const control of ['#heroPositionX','#heroPosition','#heroZoom'])$(control).addEventListener('input',()=>{
+    const x=Number($('#heroPositionX').value),y=Number($('#heroPosition').value),zoom=Number($('#heroZoom').value);
+    $('#heroPositionValue').textContent=`Horizontal ${x}% · vertical ${y}% · zoom ${zoom}%`;
+    updateHeroPhoto(heroImageDraft||business.heroImage,x,y,zoom);
+  });
   const visualDefaults={page:'#f4ead8',heroText:'#fffaf0',sectionText:'#39231d',productText:'#39231d',footerText:'#765f50',button:'#a83220',backgroundImage:'',opacity:35,bgX:50,bgY:50,bgSize:100,headingFont:'Georgia',bodyFont:'Arial',productFont:'Georgia',specificationsTitle:'Especificações',menuTitle:'Nosso cardápio',menuTitleHidden:false,menuEyebrow:'PIZZAS ARTESANAIS',menuEyebrowHidden:false,heroEyebrowHidden:false,footerSloganHidden:false,cartEnabled:true};
   visualDefaults.heroTextBorder='#172343';
   visualDefaults.heroTextBorderWidth=1;
@@ -1032,7 +1043,7 @@
     $('#configPageColor').style.backgroundColor=$('#configPageColor').value;
   }
   $('#configForm').addEventListener('submit',event=>{const nextAppName=$('#configInstallAppName').value.trim();if(!nextAppName){event.preventDefault();event.stopImmediatePropagation();toast('Informe o nome do aplicativo.');return;}installAppName=nextAppName;localStorage.setItem('assisInstallAppName',JSON.stringify(installAppName));applyInstallAppName();business={...business,installAppName,ogTitle:business.name,mapsUrl:$('#editMapsUrl').value.trim()};localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));applyOgPreview();});
-  $('.admin-tabs [data-tab="config"]').addEventListener('click',()=>{fillConfigForm();$('#editMapsUrl').value=business.mapsUrl||'';$('#editHeroImage').value='';heroImageDraft='';$('#visualBackgroundImage').value='';$('#heroPosition').value=business.heroPosition??50;$('#heroPositionValue').textContent=`${$('#heroPosition').value}%`;applyOgPreview();});
+  $('.admin-tabs [data-tab="config"]').addEventListener('click',()=>{fillConfigForm();$('#editMapsUrl').value=business.mapsUrl||'';$('#editHeroImage').value='';heroImageDraft='';$('#visualBackgroundImage').value='';$('#heroPositionX').value=business.heroPositionX??50;$('#heroPosition').value=business.heroPosition??50;$('#heroZoom').value=business.heroZoom??100;$('#heroPositionValue').textContent=`Horizontal ${$('#heroPositionX').value}% · vertical ${$('#heroPosition').value}% · zoom ${$('#heroZoom').value}%`;applyOgPreview();});
   visualPanel.querySelector('#visualBackgroundImage').closest('label').insertAdjacentHTML('beforebegin','<label>Fonte dos títulos<select id="visualHeadingFont"><option value="Georgia">Georgia (clássica)</option><option value="Arial">Arial (simples)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Times New Roman">Times New Roman (elegante)</option></select></label><label>Fonte dos textos<select id="visualBodyFont"><option value="Arial">Arial (simples)</option><option value="Georgia">Georgia (clássica)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Verdana">Verdana (ampla)</option></select></label><label class="wide">Fonte dos nomes dos produtos<select id="visualProductFont"><option value="Georgia">Georgia (clássica)</option><option value="Arial">Arial (simples)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Times New Roman">Times New Roman (elegante)</option></select></label>');
   function applyVisualSettings(){const root=document.documentElement;root.style.setProperty('--visual-hero-text-border',visualSettings.heroTextBorder||visualDefaults.heroTextBorder);root.style.setProperty('--visual-hero-text-border-width',Math.min(6,Math.max(0,Number(visualSettings.heroTextBorderWidth??1)))+'px');root.style.setProperty('--hero-text-x',String(Math.min(100,Math.max(0,Number(visualSettings.heroTextX??0)))/100));root.style.setProperty('--hero-text-y',String(Math.min(100,Math.max(0,Number(visualSettings.heroTextY??100)))/100));$('#cartLaunch').hidden=visualSettings.cartEnabled===false;root.style.setProperty('--visual-page',visualSettings.page);root.style.setProperty('--visual-hero-text',visualSettings.heroText);root.style.setProperty('--visual-section-text',visualSettings.sectionText);root.style.setProperty('--visual-product-text',visualSettings.productText);root.style.setProperty('--visual-footer-text',visualSettings.footerText);root.style.setProperty('--visual-button',visualSettings.button);root.style.setProperty('--visual-heading-font',`"${visualSettings.headingFont||visualDefaults.headingFont}",serif`);root.style.setProperty('--visual-body-font',`"${visualSettings.bodyFont||visualDefaults.bodyFont}",sans-serif`);root.style.setProperty('--visual-product-font',`"${visualSettings.productFont||visualDefaults.productFont}",serif`);root.style.setProperty('--visual-background',visualSettings.backgroundImage?`url("${visualSettings.backgroundImage}")`:'none');root.style.setProperty('--visual-opacity',String(Number(visualSettings.opacity)/100));root.style.setProperty('--visual-bg-x',`${visualSettings.bgX}%`);root.style.setProperty('--visual-bg-y',`${visualSettings.bgY}%`);root.style.setProperty('--visual-bg-size',`${visualSettings.bgSize}%`);const menuTitleEl=$('.section-heading h2');if(menuTitleEl){menuTitleEl.textContent=String(visualSettings.menuTitle??visualDefaults.menuTitle).trim()||visualDefaults.menuTitle;menuTitleEl.hidden=Boolean(visualSettings.menuTitleHidden);}const menuEyebrowEl=$('.section-heading .eyebrow.dark');if(menuEyebrowEl){menuEyebrowEl.textContent=String(visualSettings.menuEyebrow??visualDefaults.menuEyebrow).trim()||visualDefaults.menuEyebrow;menuEyebrowEl.hidden=Boolean(visualSettings.menuEyebrowHidden);}const title=String(visualSettings.specificationsTitle||visualDefaults.specificationsTitle).trim()||visualDefaults.specificationsTitle;$('#detailIngredients').closest('.ingredients').querySelector('span').textContent=title.toLocaleUpperCase('pt-BR');$('#dishIngredients').closest('label').firstChild.textContent=title;}
   function applyFooterSloganSetting(){const slogan=$('#footerSlogan');if(slogan)slogan.hidden=Boolean(visualSettings.footerSloganHidden);const heroEyebrow=$('.hero .eyebrow');if(heroEyebrow)heroEyebrow.hidden=Boolean(visualSettings.heroEyebrowHidden);}
@@ -1073,8 +1084,8 @@
     const heroFile=$('#editHeroImage').files[0],backgroundFile=$('#visualBackgroundImage').files[0];
     try{
       if(backgroundFile){if(backgroundFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}visualSettings.backgroundImage=await compactImage(backgroundFile);}
-      if(heroFile){if(heroFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}business={...business,heroImage:heroImageDraft||await compactImage(heroFile,1600,0.86),heroPosition:Number($('#heroPosition').value)};heroImageDraft=business.heroImage;visualSettings.backgroundImage=business.heroImage;}
-      business={...business,installAppName,hideInstallPrompt,visualSettings:{...visualSettings}};
+      if(heroFile){if(heroFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}business={...business,heroImage:heroImageDraft||await compactImage(heroFile,1600,0.86)};heroImageDraft=business.heroImage;visualSettings.backgroundImage=business.heroImage;}
+      business={...business,installAppName,hideInstallPrompt,heroPositionX:Number($('#heroPositionX').value),heroPosition:Number($('#heroPosition').value),heroZoom:Number($('#heroZoom').value),visualSettings:{...visualSettings}};
       localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
       localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));
       applyVisualSettings();applyFooterSloganSetting();fillVisualForm();render();
@@ -1164,7 +1175,7 @@
   $('#visualForm').addEventListener('submit',async event=>{event.preventDefault();try{visualSettings={...visualSettings,page:$('#visualPageColor').value,heroText:$('#visualHeroText').value,sectionText:$('#visualSectionText').value,productText:$('#visualProductText').value,footerText:$('#visualFooterText').value,button:$('#visualButtonColor').value,opacity:Number($('#visualBackgroundOpacity').value)};localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));business={...business,visualSettings:{...visualSettings}};applyVisualSettings();render();fillVisualForm();if(await syncToSheet({action:'saveBusiness',business}))toast('Aparência salva na planilha!');}catch(error){console.error('Não foi possível salvar a aparência:',error);toast('Não foi possível salvar.');}});
   $('#removeVisualBackground').addEventListener('click',()=>{visualSettings.backgroundImage='';applyVisualSettings();localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));fillVisualForm();persistVisualSettings(true);toast('Imagem de fundo removida.');});
   $('#resetVisual').addEventListener('click',()=>{visualSettings={...visualDefaults,backgroundImage:business.heroImage||''};applyVisualSettings();applyFooterSloganSetting();localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));fillVisualForm();persistVisualSettings(true);toast('Aparência original restaurada.');});
-  document.querySelectorAll('.tab').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.tab==='config'){pendingConfigAccess=true;$('#loginError').textContent='';$('#ownerPassword').value='';$('#loginDialog').showModal();setTimeout(()=>$('#ownerPassword').focus(),50);return;}document.querySelectorAll('.tab').forEach(tab=>tab.classList.toggle('active',tab===button));document.querySelectorAll('.admin-panel').forEach(panel=>panel.hidden=panel.id!==`panel-${button.dataset.tab}`);if(button.dataset.tab==='visual')fillVisualForm();if(button.dataset.tab==='identity'){ $('#editBusinessName').value=business.name;$('#editTagline').value=business.tagline;$('#editAddress').value=business.address||'';$('#editMapsUrl').value=business.mapsUrl||'';$('#editWhatsapp').value=business.whatsapp||'';$('#editDeliveryFee').value=business.deliveryFee??0;$('#editHeroImage').value='';$('#heroPosition').value=business.heroPosition??50;$('#heroPositionValue').textContent=`${$('#heroPosition').value}%`;}if(button.dataset.tab==='hours'){renderWeeklyHours();renderSpecialHours();}}));
+  document.querySelectorAll('.tab').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.tab==='config'){pendingConfigAccess=true;$('#loginError').textContent='';$('#ownerPassword').value='';$('#loginDialog').showModal();setTimeout(()=>$('#ownerPassword').focus(),50);return;}document.querySelectorAll('.tab').forEach(tab=>tab.classList.toggle('active',tab===button));document.querySelectorAll('.admin-panel').forEach(panel=>panel.hidden=panel.id!==`panel-${button.dataset.tab}`);if(button.dataset.tab==='visual')fillVisualForm();if(button.dataset.tab==='identity'){ $('#editBusinessName').value=business.name;$('#editTagline').value=business.tagline;$('#editAddress').value=business.address||'';$('#editMapsUrl').value=business.mapsUrl||'';$('#editWhatsapp').value=business.whatsapp||'';$('#editDeliveryFee').value=business.deliveryFee??0;$('#editHeroImage').value='';$('#heroPositionX').value=business.heroPositionX??50;$('#heroPosition').value=business.heroPosition??50;$('#heroZoom').value=business.heroZoom??100;$('#heroPositionValue').textContent=`Horizontal ${$('#heroPositionX').value}% · vertical ${$('#heroPosition').value}% · zoom ${$('#heroZoom').value}%`;}if(button.dataset.tab==='hours'){renderWeeklyHours();renderSpecialHours();}}));
   $('#ogImagePreview').addEventListener('error', () => {
     $('#ogPreviewEmpty').hidden = false;
     $('#ogPreviewEmpty').textContent = 'Não foi possível carregar esta imagem. Confira o endereço público.';
@@ -1328,7 +1339,9 @@
         ogTitle: $('#editBusinessName').value.trim(),
         whatsapp,
         deliveryFee: Number($('#editDeliveryFee').value),
+        heroPositionX: Number($('#heroPositionX').value),
         heroPosition: Number($('#heroPosition').value),
+        heroZoom: Number($('#heroZoom').value),
         heroTransparency: Number($('#heroTransparency').value),
         heroImage: newHeroImage
       };
@@ -1346,7 +1359,7 @@
   });
   $('#removeHeroImage').addEventListener('click', async () => {
     heroImageDraft='';
-    business = { ...business, heroImage: '', ogImage: business.ogImage || defaultOgImage };
+    business = { ...business, heroImage: '', heroPositionX:50, heroPosition:50, heroZoom:100, ogImage: business.ogImage || defaultOgImage };
     visualSettings.backgroundImage='';
     $('#editHeroImage').value = '';
     try {

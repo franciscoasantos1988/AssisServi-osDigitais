@@ -1,5 +1,5 @@
 .hero.has-custom-image{background-size:cover;background-position:center;background-repeat:no-repeat}
-.menu-shell{visibility:hidden}body.catalog-ready .menu-shell{visibility:visible}.catalog-loading{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;background:var(--cream,#faf8f2);color:var(--green,#273d30);font:600 15px var(--sans,Arial,sans-serif)}body.catalog-ready .catalog-loading{display:none}
+.menu-shell{visibility:hidden}body.catalog-ready .menu-shell{visibility:visible}
 .hero.has-custom-image .hero-shade{display:none}
 .hero{overflow:hidden}
 .hero-photo{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:center;transform-origin:center;pointer-events:none}

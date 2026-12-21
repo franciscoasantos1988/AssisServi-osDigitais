@@ -480,9 +480,7 @@ function persistentSpeechFileName(text, extension) {
 function catalogDishSpeechText(dish) {
   const description = String(dish && dish.description || '').trim();
   const specifications = String(dish && dish.ingredients || '').trim();
-  return [description && 'Descrição: ' + description,
-    specifications && 'Especificações: ' + specifications]
-    .filter(Boolean).join('. ').replace(/\s+/g, ' ').trim();
+  return [description, specifications].filter(Boolean).join('. ').replace(/\s+/g, ' ').trim();
 }
 
 function pruneSpeechCache(dishes) {

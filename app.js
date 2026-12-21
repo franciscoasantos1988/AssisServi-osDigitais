@@ -569,32 +569,135 @@
     if(!event.target.matches('[data-closed]'))return;
     event.target.closest('[data-day]').querySelectorAll('input[type="time"]').forEach(input=>{input.disabled=event.target.checked;input.required=!event.target.checked;});
   });
+  const hoursForm=$('#hoursForm');
+  const hoursTabs=document.createElement('div');
+  hoursTabs.className='hours-admin-tabs';
+  hoursTabs.setAttribute('role','tablist');
+  hoursTabs.innerHTML='<button type="button" role="tab" aria-selected="true" class="active" data-hours-view="weekly">Horário semanal</button><button type="button" role="tab" aria-selected="false" data-hours-view="special">Datas especiais</button>';
+  const weeklyHoursView=document.createElement('section');
+  weeklyHoursView.className='hours-admin-view';
+  const specialHoursView=document.createElement('section');
+  specialHoursView.className='hours-admin-view';
+  const weeklyHeading=hoursForm.querySelector('h3');
+  const weeklyIntro=weeklyHeading.nextElementSibling;
+  const weeklyTable=$('#weeklyHours');
+  const weeklyNote=weeklyTable.nextElementSibling;
+  const specialHoursSection=hoursForm.querySelector('.special-hours');
+  const saveHoursButton=hoursForm.querySelector('.primary-button');
+  weeklyHoursView.append(weeklyHeading,weeklyIntro,weeklyTable,weeklyNote,saveHoursButton);
+  specialHoursView.append(specialHoursSection);
+  hoursForm.replaceChildren(hoursTabs,weeklyHoursView,specialHoursView);
+  specialHoursView.hidden=true;
+  hoursTabs.querySelectorAll('[data-hours-view]').forEach(button=>button.addEventListener('click',()=>{
+    const showSpecial=button.dataset.hoursView==='special';
+    weeklyHoursView.hidden=showSpecial;
+    specialHoursView.hidden=!showSpecial;
+    hoursTabs.querySelectorAll('[data-hours-view]').forEach(tab=>{
+      const active=tab===button;
+      tab.classList.toggle('active',active);
+      tab.setAttribute('aria-selected',String(active));
+    });
+    if(showSpecial)renderSpecialHours();
+  }));
   function renderBusinessHours(){const badge=$('#openBadge');const now=new Date();const dateKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;const special=hoursForDay(now);const openTime=special.openTime;const closeTime=special.closeTime;const isOpen=isBusinessOpen(now);if(special?.closed){badge.innerHTML='<i></i> Fechado hoje';}else if(!openTime||!closeTime){badge.innerHTML=`<i></i> Horário não informado`;}else{badge.innerHTML=`<i></i> ${isOpen?'Aberto agora':'Fechado'} · ${openTime} às ${closeTime}${special.special?' · especial':''}`;}badge.classList.toggle('closed',!isOpen);const addButton=$('#addToCart');const selected=dishes.find(item=>item.id===selectedDishId);const usesDishSchedule=isSpecialCategory(selected?.category);const available=usesDishSchedule?isDishAvailable(selected):isOpen;addButton.disabled=!available;addButton.setAttribute('aria-disabled',String(!available));addButton.classList.toggle('closed-hours',!available);if(available){addButton.innerHTML='Adicionar à solicitação <span>＋</span>';addButton.removeAttribute('aria-label');}else{const next=usesDishSchedule?null:nextBusinessOpening(now);if(next){const seconds=Math.max(0,Math.floor((next-now)/1000));const hours=Math.floor(seconds/3600);const minutes=Math.floor((seconds%3600)/60);const remaining=seconds%60;const clock=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(remaining).padStart(2,'0')}`;addButton.innerHTML=`Adicionar à solicitação <span class="closed-countdown">◷ ${clock}</span>`;addButton.setAttribute('aria-label',`Adicionar à solicitação indisponível. Abre em ${clock}`);}else{addButton.innerHTML=`Adicionar à solicitação <span class="closed-countdown">◷ ${usesDishSchedule?'Fora do período':'Horário indisponível'}</span>`;addButton.setAttribute('aria-label',usesDishSchedule?'Adicionar à solicitação indisponível. Fora do período programado':'Adicionar à solicitação indisponível. Horário de abertura não informado');}}}
   function updateDetailGallery(){const image=$('#detailImage');setDishImage(image,detailImages[detailImageIndex]);$('#detailImageCount').textContent=`${detailImageIndex+1} / ${detailImages.length}`;$('#detailImageCount').hidden=detailImages.length<2;$('#detailPrevious').hidden=detailImages.length<2;$('#detailNext').hidden=detailImages.length<2;}
   $('#detailPrevious').addEventListener('click',()=>{detailImageIndex=(detailImageIndex+detailImages.length-1)%detailImages.length;updateDetailGallery();});$('#detailNext').addEventListener('click',()=>{detailImageIndex=(detailImageIndex+1)%detailImages.length;updateDetailGallery();});
   const readDescriptionButton=$('#readDescription');
+  let descriptionSpeechToken=0;
+  let descriptionSpeechActive=false;
+  let descriptionAudioContext=null;
+  let descriptionAudioSource=null;
   function stopDescriptionSpeech(){
+    descriptionSpeechToken++;
+    descriptionSpeechActive=false;
     descriptionUtterance=null;
     if('speechSynthesis' in window)window.speechSynthesis.cancel();
+    if(descriptionAudioSource){try{descriptionAudioSource.stop();}catch(error){}descriptionAudioSource=null;}
+    if(descriptionAudioContext){const context=descriptionAudioContext;descriptionAudioContext=null;context.close().catch(()=>{});}
     readDescriptionButton.innerHTML='<span aria-hidden="true">🔊</span> Ouvir descrição e especificações';
   }
-  function finishDescriptionSpeech(){descriptionUtterance=null;readDescriptionButton.innerHTML='<span aria-hidden="true">🔊</span> Ouvir descrição e especificações';}
+  function finishDescriptionSpeech(token){
+    if(token!==descriptionSpeechToken)return;
+    descriptionSpeechActive=false;descriptionUtterance=null;descriptionAudioSource=null;
+    if(descriptionAudioContext){const context=descriptionAudioContext;descriptionAudioContext=null;context.close().catch(()=>{});}
+    readDescriptionButton.innerHTML='<span aria-hidden="true">🔊</span> Ouvir descrição e especificações';
+  }
   let descriptionUtterance=null;
+  async function playGeminiDescription(text,token,context){
+    const requestId=`speech_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,14)}`;
+    await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'synthesizeCatalogSpeech',requestId,text})});
+    let status={status:'pending'};
+    for(let attempt=0;attempt<100;attempt++){
+      if(token!==descriptionSpeechToken)return;
+      const response=await fetch(catalogEndpoint('speechStatus',{requestId}),{cache:'no-store'});
+      if(!response.ok)throw new Error('Não foi possível consultar a leitura.');
+      status=await response.json();
+      if(status.status==='ready'||status.status==='error')break;
+      await new Promise(resolve=>setTimeout(resolve,1200));
+    }
+    if(token!==descriptionSpeechToken)return;
+    if(status.status==='error')throw new Error(status.message||'O Gemini não conseguiu gerar o áudio.');
+    if(status.status!=='ready'||!Number.isInteger(status.parts)||status.parts<1||status.parts>40)throw new Error('A leitura demorou demais para responder.');
+    let encoded='';
+    for(let part=0;part<status.parts;part++){
+      if(token!==descriptionSpeechToken)return;
+      const response=await fetch(catalogEndpoint('speechChunk',{requestId,part}),{cache:'no-store'});
+      if(!response.ok)throw new Error('Não foi possível carregar o áudio.');
+      const result=await response.json();
+      if(result.status!=='ready'||typeof result.data!=='string')throw new Error('O áudio expirou. Toque para tentar novamente.');
+      encoded+=result.data;
+    }
+    if(token!==descriptionSpeechToken)return;
+    const binary=atob(encoded);const bytes=new Uint8Array(binary.length);
+    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    const buffer=await context.decodeAudioData(bytes.buffer);
+    if(token!==descriptionSpeechToken)return;
+    await context.resume();
+    const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
+    source.onended=()=>finishDescriptionSpeech(token);descriptionAudioSource=source;
+    readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
+    source.start();
+  }
+  function speakWithDeviceVoice(text,token){
+    if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){finishDescriptionSpeech(token);toast('Este navegador não oferece leitura por voz.');return;}
+    const synthesis=window.speechSynthesis;
+    const utterance=new SpeechSynthesisUtterance(text);
+    descriptionUtterance=utterance;
+    utterance.lang='pt-BR';
+    utterance.rate=0.95;
+    utterance.onend=()=>finishDescriptionSpeech(token);
+    utterance.onerror=event=>{if(token!==descriptionSpeechToken)return;finishDescriptionSpeech(token);if(!['canceled','interrupted'].includes(event.error))toast('Não foi possível iniciar a leitura. Confira o volume e tente novamente.');};
+    readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
+    synthesis.cancel();
+    const voices=synthesis.getVoices().filter(item=>/^pt(?:-BR)?$/i.test(item.lang));
+    const preferredVoice=voices.find(item=>/natural|enhanced|neural|online|google|microsoft/i.test(item.name));
+    const brazilianVoice=voices.find(item=>/^pt-BR$/i.test(item.lang));
+    const voice=preferredVoice||brazilianVoice||voices.find(item=>item.default)||voices[0];
+    if(voice)utterance.voice=voice;
+    synthesis.resume();
+    synthesis.speak(utterance);
+  }
   readDescriptionButton.addEventListener('click',()=>{
-    if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){toast('Este navegador não oferece leitura por voz.');return;}
-    if(descriptionUtterance){stopDescriptionSpeech();return;}
+    if(descriptionSpeechActive){stopDescriptionSpeech();return;}
     const description=$('#detailDescription').textContent.trim();
     const specifications=$('#detailIngredients').textContent.trim();
     const text=[description&&`Descrição: ${description}`,specifications&&`Especificações: ${specifications}`].filter(Boolean).join('. ');
     if(!text){toast('Este item não tem descrição nem especificações para ler.');return;}
-    descriptionUtterance=new SpeechSynthesisUtterance(text);
-    descriptionUtterance.lang='pt-BR';
-    const voice=window.speechSynthesis.getVoices().find(item=>/^pt-BR$/i.test(item.lang))||window.speechSynthesis.getVoices().find(item=>/^pt/i.test(item.lang));
-    if(voice)descriptionUtterance.voice=voice;
-    descriptionUtterance.onend=finishDescriptionSpeech;
-    descriptionUtterance.onerror=finishDescriptionSpeech;
-    readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
-    window.speechSynthesis.speak(descriptionUtterance);
+    descriptionSpeechActive=true;
+    const token=++descriptionSpeechToken;
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContextClass){descriptionSpeechActive=false;toast('Este navegador não oferece reprodução de áudio compatível.');return;}
+    try{
+      descriptionAudioContext=new AudioContextClass();
+      descriptionAudioContext.resume().catch(()=>{});
+    }catch(error){descriptionSpeechActive=false;toast('Não foi possível iniciar o áudio neste navegador.');return;}
+    readDescriptionButton.innerHTML='<span aria-hidden="true">⏳</span> Preparando leitura natural';
+    playGeminiDescription(text,token,descriptionAudioContext).catch(error=>{
+      if(token!==descriptionSpeechToken)return;
+      if(descriptionAudioContext){const context=descriptionAudioContext;descriptionAudioContext=null;context.close().catch(()=>{});}
+      toast('A voz natural está indisponível agora. Vou usar a voz do aparelho.');
+      speakWithDeviceVoice(text,token);
+    });
   });
   $('#foodDialog').addEventListener('close',stopDescriptionSpeech);
   function showDish(id){
@@ -867,8 +970,8 @@
   document.querySelectorAll('[data-close]').forEach(button=>button.addEventListener('click',()=>{if(button.closest('#loginDialog'))pendingConfigAccess=false;button.closest('dialog').close();}));
   document.querySelectorAll('dialog').forEach(dialog=>dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();}));
   function renderSpecialHours(){const items=business.specialHours||[];$('#specialHoursList').innerHTML=items.length?items.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(item=>`<div class="special-hour-row"><span><b>${new Date(`${item.date}T12:00:00`).toLocaleDateString('pt-BR')}</b><small>${item.closed?'Fechado':`${item.openTime} às ${item.closeTime}`}</small></span><button type="button" data-remove-special="${esc(item.date)}" aria-label="Remover horário especial">Remover</button></div>`).join(''):'<p class="special-hours-empty">Nenhuma data especial cadastrada.</p>';}
-  $('#addSpecialHours').addEventListener('click',()=>{const date=$('#specialDate').value;const openTime=$('#specialOpen').value;const closeTime=$('#specialClose').value;if(!date){toast('Escolha a data especial.');return;}if(!openTime||!closeTime){toast('Informe os horários de abertura e fechamento.');return;}business.specialHours=business.specialHours||[];business.specialHours=business.specialHours.filter(item=>item.date!==date);business.specialHours.push({date,openTime,closeTime,closed:false});$('#specialDate').value='';$('#specialOpen').value='';$('#specialClose').value='';renderSpecialHours();});
-  $('#specialHoursList').addEventListener('click',event=>{const button=event.target.closest('[data-remove-special]');if(!button)return;business.specialHours=(business.specialHours||[]).filter(item=>item.date!==button.dataset.removeSpecial);renderSpecialHours();});
+  $('#addSpecialHours').addEventListener('click',async()=>{const date=$('#specialDate').value;const openTime=$('#specialOpen').value;const closeTime=$('#specialClose').value;if(!date){toast('Escolha a data especial.');return;}if(!openTime||!closeTime){toast('Informe os horários de abertura e fechamento.');return;}business.specialHours=business.specialHours||[];business.specialHours=business.specialHours.filter(item=>item.date!==date);business.specialHours.push({date,openTime,closeTime,closed:false});$('#specialDate').value='';$('#specialOpen').value='';$('#specialClose').value='';renderSpecialHours();localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));if(await syncToSheet({action:'saveBusiness',business}))toast('Data especial salva!');});
+  $('#specialHoursList').addEventListener('click',async event=>{const button=event.target.closest('[data-remove-special]');if(!button)return;business.specialHours=(business.specialHours||[]).filter(item=>item.date!==button.dataset.removeSpecial);renderSpecialHours();localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));if(await syncToSheet({action:'saveBusiness',business}))toast('Data especial removida.');});
   const heroPositionControl=document.createElement('label');heroPositionControl.className='hero-position-control wide';heroPositionControl.innerHTML='Ajustar a foto dentro do quadro do topo<div class="hero-crop-control"><span>Esquerda / direita</span><input id="heroPositionX" type="range" min="0" max="100" value="50"><span>Para cima / baixo</span><input id="heroPosition" type="range" min="0" max="100" value="50"><span>Aproximar / afastar</span><input id="heroZoom" type="range" min="100" max="200" value="100"><small id="heroPositionValue">Centralizada · zoom 100%</small><small>Arraste os controles e confira o enquadramento no topo da vitrine.</small></div>';
   $('#editHeroImage').closest('label').after(heroPositionControl);
   let heroImageDraft='';

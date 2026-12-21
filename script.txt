@@ -438,8 +438,100 @@ function currentCatalogResetAt(ss) {
   catch (error) { return 0; }
 }
 
+// Leitura natural da descricao e especificacoes pela API Gemini.
+// Cadastre GEMINI_API_KEY em Configuracoes do projeto > Propriedades do script.
+const GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+const GEMINI_TTS_VOICE = 'Kore';
+const GEMINI_TTS_CACHE_TTL = 600;
+const GEMINI_TTS_CHUNK_SIZE = 80000;
+
+function validSpeechRequestId(value) {
+  return /^[A-Za-z0-9_-]{16,64}$/.test(String(value || ''));
+}
+
+function speechCacheKey(requestId, suffix) {
+  return 'gemini-tts:' + requestId + ':' + suffix;
+}
+
+function readGeminiAudioData(response) {
+  if (response && response.output_audio && response.output_audio.data) {
+    return { data: response.output_audio.data, mimeType: response.output_audio.mime_type || 'audio/wav' };
+  }
+  const steps = (response && Array.isArray(response.steps)) ? response.steps : [];
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const content = Array.isArray(steps[i].content) ? steps[i].content : [];
+    for (let j = content.length - 1; j >= 0; j--) {
+      const item = content[j];
+      if (item && item.type === 'audio' && item.data) {
+        return { data: item.data, mimeType: item.mime_type || item.mimeType || 'audio/wav' };
+      }
+    }
+  }
+  return null;
+}
+
+function synthesizeCatalogSpeech(payload) {
+  const requestId = String(payload.requestId || '');
+  if (!validSpeechRequestId(requestId)) throw new Error('Pedido de voz invalido.');
+  const text = String(payload.text || '').replace(/\s+/g, ' ').trim();
+  if (!text || text.length > 1800) throw new Error('O texto precisa ter entre 1 e 1800 caracteres.');
+
+  const cache = CacheService.getScriptCache();
+  const statusKey = speechCacheKey(requestId, 'status');
+  cache.put(statusKey, JSON.stringify({ status: 'pending' }), GEMINI_TTS_CACHE_TTL);
+  try {
+    const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
+    if (!apiKey) throw new Error('Falta cadastrar GEMINI_API_KEY nas Propriedades do script do Apps Script.');
+    const requestBody = {
+      model: GEMINI_TTS_MODEL,
+      input: [{
+        type: 'user_input',
+        content: [{
+          type: 'text', text: text,
+          annotations: [{ type: 'speech_metadata', style: 'Leia em portugues brasileiro com voz feminina, natural, clara, acolhedora e em ritmo tranquilo. Pronuncie os nomes e especificacoes com cuidado.' }]
+        }]
+      }],
+      response_format: { type: 'audio' },
+      generation_config: { speech_config: [{ voice: GEMINI_TTS_VOICE }] }
+    };
+    const response = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+      method: 'post', contentType: 'application/json',
+      headers: { 'x-goog-api-key': apiKey },
+      payload: JSON.stringify(requestBody), muteHttpExceptions: true
+    });
+    const code = response.getResponseCode();
+    if (code < 200 || code >= 300) throw new Error('A API Gemini respondeu HTTP ' + code + '. Confira a chave e a cota da API.');
+    const audio = readGeminiAudioData(JSON.parse(response.getContentText()));
+    if (!audio || !audio.data) throw new Error('O Gemini nao retornou audio para este texto.');
+    const parts = [];
+    for (let offset = 0; offset < audio.data.length; offset += GEMINI_TTS_CHUNK_SIZE) {
+      const part = audio.data.slice(offset, offset + GEMINI_TTS_CHUNK_SIZE);
+      cache.put(speechCacheKey(requestId, String(parts.length)), part, GEMINI_TTS_CACHE_TTL);
+      parts.push(part);
+    }
+    cache.put(statusKey, JSON.stringify({ status: 'ready', parts: parts.length, mimeType: audio.mimeType }), GEMINI_TTS_CACHE_TTL);
+  } catch (error) {
+    const message = String(error && error.message || error).slice(0, 220);
+    cache.put(statusKey, JSON.stringify({ status: 'error', message: message }), GEMINI_TTS_CACHE_TTL);
+  }
+  return jsonOutput({ status: 'accepted' });
+}
+
 function doGet(e) {
   const params = (e && e.parameter) || {};
+  if (params.action === 'speechStatus') {
+    const requestId = String(params.requestId || '');
+    if (!validSpeechRequestId(requestId)) return jsonOutput({ status: 'invalid' });
+    const status = CacheService.getScriptCache().get(speechCacheKey(requestId, 'status'));
+    return jsonOutput(status ? JSON.parse(status) : { status: 'pending' });
+  }
+  if (params.action === 'speechChunk') {
+    const requestId = String(params.requestId || '');
+    const part = String(params.part || '');
+    if (!validSpeechRequestId(requestId) || !/^\d{1,2}$/.test(part)) return jsonOutput({ status: 'invalid' });
+    const data = CacheService.getScriptCache().get(speechCacheKey(requestId, part));
+    return jsonOutput(data ? { status: 'ready', data: data } : { status: 'expired' });
+  }
   if (params.action === 'coverPublicationStatus') {
     return jsonOutput({ configured: githubCoverConfigured(), status: PropertiesService.getScriptProperties().getProperty('GITHUB_COVER_STATUS') || 'Aguardando publicacao.' });
   }
@@ -491,6 +583,18 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  // TTS nao usa a planilha nem o lock global, para nao atrasar as sincronizacoes do catalogo.
+  try {
+    const earlyRaw = (e && e.postData && e.postData.contents)
+      ? e.postData.contents
+      : (e && e.parameter ? e.parameter.payload : null);
+    if (earlyRaw) {
+      const earlyPayload = JSON.parse(earlyRaw);
+      if (earlyPayload.action === 'synthesizeCatalogSpeech') return synthesizeCatalogSpeech(earlyPayload);
+    }
+  } catch (error) {
+    return jsonOutput({ status: 'erro', message: String(error && error.message || error).slice(0, 220) });
+  }
   const lock = LockService.getScriptLock();
   let catalogRevision = '';
   try {

@@ -477,6 +477,7 @@
         <div class="food-bottom"><strong class="food-price">${money(dish.price)}</strong><span class="food-more" aria-hidden="true">+</span></div></div>
       </article>`;
     }).join(''):`<div class="empty-state"><b>${query?'Nenhum resultado encontrado':'Novidades em breve'}</b>${query?'Tente buscar outro produto ou serviço.':'Ainda não há itens nesta categoria.'}</div>`;
+    observeDescriptionAudioCards();
   }
   function dishCreatedAt(dish){
     const saved=Number(dish.createdAt);
@@ -649,6 +650,52 @@
     if(descriptionAudioMemoryCache.size>12)descriptionAudioMemoryCache.delete(descriptionAudioMemoryCache.keys().next().value);
     if(!('caches' in window))return;
     try{const cache=await caches.open('catalogo-tts-audio-v1');await cache.put(key,new Response(blob,{headers:{'Content-Type':'audio/wav'}}));}catch(error){/* Cache local indisponivel: a fala continua normalmente. */}
+  }
+  const descriptionAudioPrefetches=new Map();
+  let descriptionAudioPrefetchObserver=null;
+  async function prefetchSavedDescriptionAudio(text){
+    const key=await descriptionAudioCacheKey(text);
+    if(await cachedDescriptionAudio(key)||descriptionAudioPrefetches.has(key))return;
+    const task=(async()=>{
+      const digest=key.match(/\/([a-f0-9]{64})\.wav$/i)?.[1];
+      if(!digest)return;
+      const requestId=`prefetch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,10)}`;
+      const lookup=await fetch(catalogEndpoint('speechLookup',{requestId,digest}),{cache:'no-store'});
+      if(!lookup.ok)return;
+      const status=await lookup.json();
+      if(status.status!=='ready'||!Number.isInteger(status.parts)||status.parts<1||status.parts>256)return;
+      const parts=[];
+      for(let start=0;start<status.parts;start+=12){
+        const batch=await Promise.all(Array.from({length:Math.min(12,status.parts-start)},async(_,offset)=>{
+          const response=await fetch(catalogEndpoint('speechChunk',{requestId,part:start+offset}),{cache:'no-store'});
+          if(!response.ok)throw new Error('audio prefetch failed');
+          const result=await response.json();
+          if(result.status!=='ready'||typeof result.data!=='string')throw new Error('audio prefetch expired');
+          return result.data;
+        }));
+        parts.push(...batch);
+      }
+      const binary=atob(parts.join(''));const bytes=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+      await saveDescriptionAudio(key,new Blob([bytes],{type:status.mimeType||'audio/wav'}));
+    })().catch(()=>{}).finally(()=>descriptionAudioPrefetches.delete(key));
+    descriptionAudioPrefetches.set(key,task);
+    await task;
+  }
+  function observeDescriptionAudioCards(){
+    if(!('IntersectionObserver' in window))return;
+    if(!descriptionAudioPrefetchObserver){
+      descriptionAudioPrefetchObserver=new IntersectionObserver(entries=>{
+        entries.forEach(entry=>{
+          if(!entry.isIntersecting)return;
+          descriptionAudioPrefetchObserver.unobserve(entry.target);
+          const dish=dishes.find(item=>item.id===entry.target.dataset.food);
+          const text=[dish?.description?.trim(),dish?.ingredients?.trim()].filter(Boolean).join('. ');
+          if(text)prefetchSavedDescriptionAudio(text);
+        });
+      },{rootMargin:'180px 0px',threshold:0.01});
+    }
+    document.querySelectorAll('#foodGrid .food-card').forEach(card=>descriptionAudioPrefetchObserver.observe(card));
   }
   async function playGeminiDescription(text,token,context){
     const localCacheKey=await descriptionAudioCacheKey(text);

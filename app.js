@@ -477,7 +477,6 @@
         <div class="food-bottom"><strong class="food-price">${money(dish.price)}</strong><span class="food-more" aria-hidden="true">+</span></div></div>
       </article>`;
     }).join(''):`<div class="empty-state"><b>${query?'Nenhum resultado encontrado':'Novidades em breve'}</b>${query?'Tente buscar outro produto ou serviço.':'Ainda não há itens nesta categoria.'}</div>`;
-    observeDescriptionAudioCards();
   }
   function dishCreatedAt(dish){
     const saved=Number(dish.createdAt);
@@ -603,213 +602,43 @@
   function renderBusinessHours(){const badge=$('#openBadge');const now=new Date();const dateKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;const special=hoursForDay(now);const openTime=special.openTime;const closeTime=special.closeTime;const isOpen=isBusinessOpen(now);if(special?.closed){badge.innerHTML='<i></i> Fechado hoje';}else if(!openTime||!closeTime){badge.innerHTML=`<i></i> Horário não informado`;}else{badge.innerHTML=`<i></i> ${isOpen?'Aberto agora':'Fechado'} · ${openTime} às ${closeTime}${special.special?' · especial':''}`;}badge.classList.toggle('closed',!isOpen);const addButton=$('#addToCart');const selected=dishes.find(item=>item.id===selectedDishId);const usesDishSchedule=isSpecialCategory(selected?.category);const available=usesDishSchedule?isDishAvailable(selected):isOpen;addButton.disabled=!available;addButton.setAttribute('aria-disabled',String(!available));addButton.classList.toggle('closed-hours',!available);if(available){addButton.innerHTML='Adicionar à solicitação <span>＋</span>';addButton.removeAttribute('aria-label');}else{const next=usesDishSchedule?null:nextBusinessOpening(now);if(next){const seconds=Math.max(0,Math.floor((next-now)/1000));const hours=Math.floor(seconds/3600);const minutes=Math.floor((seconds%3600)/60);const remaining=seconds%60;const clock=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(remaining).padStart(2,'0')}`;addButton.innerHTML=`Adicionar à solicitação <span class="closed-countdown">◷ ${clock}</span>`;addButton.setAttribute('aria-label',`Adicionar à solicitação indisponível. Abre em ${clock}`);}else{addButton.innerHTML=`Adicionar à solicitação <span class="closed-countdown">◷ ${usesDishSchedule?'Fora do período':'Horário indisponível'}</span>`;addButton.setAttribute('aria-label',usesDishSchedule?'Adicionar à solicitação indisponível. Fora do período programado':'Adicionar à solicitação indisponível. Horário de abertura não informado');}}}
   function updateDetailGallery(){const image=$('#detailImage');setDishImage(image,detailImages[detailImageIndex]);$('#detailImageCount').textContent=`${detailImageIndex+1} / ${detailImages.length}`;$('#detailImageCount').hidden=detailImages.length<2;$('#detailPrevious').hidden=detailImages.length<2;$('#detailNext').hidden=detailImages.length<2;}
   $('#detailPrevious').addEventListener('click',()=>{detailImageIndex=(detailImageIndex+detailImages.length-1)%detailImages.length;updateDetailGallery();});$('#detailNext').addEventListener('click',()=>{detailImageIndex=(detailImageIndex+1)%detailImages.length;updateDetailGallery();});
-  const readDescriptionButton=$('#readDescription');
-  let descriptionSpeechToken=0;
-  let descriptionSpeechActive=false;
-  let descriptionAudioContext=null;
-  let descriptionAudioSource=null;
-  const descriptionAudioMemoryCache=new Map();
-  function stopDescriptionSpeech(){
-    descriptionSpeechToken++;
-    descriptionSpeechActive=false;
-    descriptionUtterance=null;
-    if('speechSynthesis' in window)window.speechSynthesis.cancel();
-    if(descriptionAudioSource){try{descriptionAudioSource.stop();}catch(error){}descriptionAudioSource=null;}
-    if(descriptionAudioContext){const context=descriptionAudioContext;descriptionAudioContext=null;context.close().catch(()=>{});}
-    readDescriptionButton.innerHTML='<span aria-hidden="true">🔊</span> Ouvir descrição e especificações';
-  }
-  function finishDescriptionSpeech(token){
-    if(token!==descriptionSpeechToken)return;
-    descriptionSpeechActive=false;descriptionUtterance=null;descriptionAudioSource=null;
-    if(descriptionAudioContext){const context=descriptionAudioContext;descriptionAudioContext=null;context.close().catch(()=>{});}
-    readDescriptionButton.innerHTML='<span aria-hidden="true">🔊</span> Ouvir descrição e especificações';
-  }
+    const readDescriptionButton=$('#readDescription');
   let descriptionUtterance=null;
-  async function descriptionAudioCacheKey(text){
-    const value='gemini-3.8-flash-lite-tts|Kore|'+String(text).replace(/\s+/g,' ').trim();
-    if(window.crypto?.subtle){
-      const digest=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
-      return new URL(`./.catalogo-tts-cache/${Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')}.wav`,location.href).href;
-    }
-    let hash=2166136261;
-    for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
-    return new URL(`./.catalogo-tts-cache/${(hash>>>0).toString(16)}.wav`,location.href).href;
+  function finishDescriptionSpeech(utterance){
+    if(descriptionUtterance!==utterance)return;
+    descriptionUtterance=null;
+    readDescriptionButton.innerHTML='<span aria-hidden="true">🔊</span> Ouvir descrição e especificações';
   }
-  async function cachedDescriptionAudio(key){
-    if(descriptionAudioMemoryCache.has(key))return descriptionAudioMemoryCache.get(key);
-    if(!('caches' in window))return null;
-    try{
-      const cache=await caches.open('catalogo-tts-audio-v1');
-      const response=await cache.match(key);
-      if(!response)return null;
-      const blob=await response.blob();descriptionAudioMemoryCache.set(key,blob);return blob;
-    }catch(error){return null;}
-  }
-  async function saveDescriptionAudio(key,blob){
-    descriptionAudioMemoryCache.set(key,blob);
-    if(descriptionAudioMemoryCache.size>12)descriptionAudioMemoryCache.delete(descriptionAudioMemoryCache.keys().next().value);
-    if(!('caches' in window))return;
-    try{const cache=await caches.open('catalogo-tts-audio-v1');await cache.put(key,new Response(blob,{headers:{'Content-Type':'audio/wav'}}));}catch(error){/* Cache local indisponivel: a fala continua normalmente. */}
-  }
-  const descriptionAudioPrefetches=new Map();
-  const descriptionAudioPreparations=new Map();
-  let descriptionAudioPrefetchObserver=null;
-  async function prepareCatalogDescriptionAudio(text){
-    const normalized=String(text||'').replace(/\s+/g,' ').trim();
-    if(!normalized)return;
-    const key=await descriptionAudioCacheKey(normalized);
-    if(descriptionAudioPreparations.has(key))return descriptionAudioPreparations.get(key);
-    const preparation=(async()=>{
-      const digest=key.match(/\/([a-f0-9]{64})\.wav$/i)?.[1];
-      const requestId=`speech_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,14)}`;
-      if(digest){
-        const lookup=await fetch(catalogEndpoint('speechLookup',{requestId,digest}),{cache:'no-store'});
-        if(lookup.ok){const cached=await lookup.json();if(cached.status==='ready')return true;}
-      }
-      await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'synthesizeCatalogSpeech',requestId,text:normalized})});
-      for(let attempt=0;attempt<100;attempt++){
-        const response=await fetch(catalogEndpoint('speechStatus',{requestId}),{cache:'no-store'});
-        if(!response.ok)return;
-        const status=await response.json();
-        if(status.status==='ready')return true;
-        if(status.status==='error')return false;
-        await new Promise(resolve=>setTimeout(resolve,1200));
-      }
-    })().catch(()=>false).finally(()=>descriptionAudioPreparations.delete(key));
-    descriptionAudioPreparations.set(key,preparation);
-    return preparation;
-  }
-  async function prefetchSavedDescriptionAudio(text){
-    const key=await descriptionAudioCacheKey(text);
-    if(await cachedDescriptionAudio(key)||descriptionAudioPrefetches.has(key))return;
-    const task=(async()=>{
-      const digest=key.match(/\/([a-f0-9]{64})\.wav$/i)?.[1];
-      if(!digest)return;
-      const requestId=`prefetch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,10)}`;
-      const lookup=await fetch(catalogEndpoint('speechLookup',{requestId,digest}),{cache:'no-store'});
-      if(!lookup.ok)return;
-      const status=await lookup.json();
-      if(status.status!=='ready'||!Number.isInteger(status.parts)||status.parts<1||status.parts>256)return;
-      const parts=[];
-      for(let start=0;start<status.parts;start+=12){
-        const batch=await Promise.all(Array.from({length:Math.min(12,status.parts-start)},async(_,offset)=>{
-          const response=await fetch(catalogEndpoint('speechChunk',{requestId,part:start+offset}),{cache:'no-store'});
-          if(!response.ok)throw new Error('audio prefetch failed');
-          const result=await response.json();
-          if(result.status!=='ready'||typeof result.data!=='string')throw new Error('audio prefetch expired');
-          return result.data;
-        }));
-        parts.push(...batch);
-      }
-      const binary=atob(parts.join(''));const bytes=new Uint8Array(binary.length);
-      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-      await saveDescriptionAudio(key,new Blob([bytes],{type:status.mimeType||'audio/wav'}));
-    })().catch(()=>{}).finally(()=>descriptionAudioPrefetches.delete(key));
-    descriptionAudioPrefetches.set(key,task);
-    await task;
-  }
-  function observeDescriptionAudioCards(){
-    if(!('IntersectionObserver' in window))return;
-    if(!descriptionAudioPrefetchObserver){
-      descriptionAudioPrefetchObserver=new IntersectionObserver(entries=>{
-        entries.forEach(entry=>{
-          if(!entry.isIntersecting)return;
-          descriptionAudioPrefetchObserver.unobserve(entry.target);
-          const dish=dishes.find(item=>item.id===entry.target.dataset.food);
-          const text=[dish?.description?.trim(),dish?.ingredients?.trim()].filter(Boolean).join('. ');
-          if(text)prefetchSavedDescriptionAudio(text);
-        });
-      },{rootMargin:'180px 0px',threshold:0.01});
-    }
-    document.querySelectorAll('#foodGrid .food-card').forEach(card=>descriptionAudioPrefetchObserver.observe(card));
-  }
-  async function playGeminiDescription(text,token,context){
-    text=String(text||'').replace(/\s+/g,' ').trim();
-    const localCacheKey=await descriptionAudioCacheKey(text);
-    let audioBlob=await cachedDescriptionAudio(localCacheKey);
-    if(token!==descriptionSpeechToken)return;
-    if(audioBlob){
-      const buffer=await context.decodeAudioData(await audioBlob.arrayBuffer());
-      if(token!==descriptionSpeechToken)return;
-      await context.resume();
-      const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
-      source.onended=()=>finishDescriptionSpeech(token);descriptionAudioSource=source;
-      readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
-      source.start();return;
-    }
-    const requestId=`speech_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,14)}`;
-    const cacheDigest=localCacheKey.match(/\/([a-f0-9]{64})\.wav$/i)?.[1];
-    let status={status:'miss'};
-    if(cacheDigest){
-      const lookup=await fetch(catalogEndpoint('speechLookup',{requestId,digest:cacheDigest}),{cache:'no-store'});
-      if(lookup.ok)status=await lookup.json();
-    }
-    if(status.status!=='ready'){
-      if(status.status==='error')throw new Error(status.message||'Não foi possível buscar o áudio salvo.');
-      await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'synthesizeCatalogSpeech',requestId,text})});
-      status={status:'pending'};
-      for(let attempt=0;attempt<100;attempt++){
-        if(token!==descriptionSpeechToken)return;
-        const response=await fetch(catalogEndpoint('speechStatus',{requestId}),{cache:'no-store'});
-        if(!response.ok)throw new Error('Não foi possível consultar a leitura.');
-        status=await response.json();
-        if(status.status==='ready'||status.status==='error')break;
-        await new Promise(resolve=>setTimeout(resolve,1200));
-      }
-    }
-    if(token!==descriptionSpeechToken)return;
-    if(status.status==='error')throw new Error(status.message||'O Gemini não conseguiu gerar o áudio.');
-    if(status.status!=='ready'||!Number.isInteger(status.parts)||status.parts<1||status.parts>256)throw new Error('A leitura demorou demais para responder.');
-    const parts=[];
-    for(let start=0;start<status.parts;start+=16){
-      const batch=await Promise.all(Array.from({length:Math.min(16,status.parts-start)},async(_,offset)=>{
-        const part=start+offset;
-        const response=await fetch(catalogEndpoint('speechChunk',{requestId,part}),{cache:'no-store'});
-        if(!response.ok)throw new Error('Não foi possível carregar o áudio.');
-        const result=await response.json();
-        if(result.status!=='ready'||typeof result.data!=='string')throw new Error('O áudio expirou. Toque para tentar novamente.');
-        return result.data;
-      }));
-      parts.push(...batch);
-    }
-    if(token!==descriptionSpeechToken)return;
-    const encoded=parts.join('');
-    if(token!==descriptionSpeechToken)return;
-    const binary=atob(encoded);const bytes=new Uint8Array(binary.length);
-    for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-    audioBlob=new Blob([bytes],{type:status.mimeType||'audio/wav'});
-    await saveDescriptionAudio(localCacheKey,audioBlob);
-    const buffer=await context.decodeAudioData(await audioBlob.arrayBuffer());
-    if(token!==descriptionSpeechToken)return;
-    await context.resume();
-    const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
-    source.onended=()=>finishDescriptionSpeech(token);descriptionAudioSource=source;
-    readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
-    source.start();
+  function stopDescriptionSpeech(){
+    if('speechSynthesis' in window)window.speechSynthesis.cancel();
+    descriptionUtterance=null;
+    readDescriptionButton.innerHTML='<span aria-hidden="true">🔊</span> Ouvir descrição e especificações';
   }
   function startDescriptionSpeech(){
-    if(descriptionSpeechActive){stopDescriptionSpeech();return;}
+    if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window))return;
+    if(descriptionUtterance){stopDescriptionSpeech();return;}
     const description=$('#detailDescription').textContent.trim();
     const specifications=$('#detailIngredients').textContent.trim();
     const text=[description,specifications].filter(Boolean).join('. ');
-    if(!text){toast('Este item não tem descrição nem especificações para ler.');return;}
-    descriptionSpeechActive=true;
-    const token=++descriptionSpeechToken;
-    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-    if(!AudioContextClass){descriptionSpeechActive=false;toast('Este navegador não oferece reprodução de áudio compatível.');return;}
-    try{
-      descriptionAudioContext=new AudioContextClass();
-      descriptionAudioContext.resume().catch(()=>{});
-    }catch(error){descriptionSpeechActive=false;toast('Não foi possível iniciar o áudio neste navegador.');return;}
-    playGeminiDescription(text,token,descriptionAudioContext).catch(error=>{
-      if(token!==descriptionSpeechToken)return;
-      if(descriptionAudioContext){const context=descriptionAudioContext;descriptionAudioContext=null;context.close().catch(()=>{});}
-      finishDescriptionSpeech(token);
-    });
+    if(!text)return;
+    const utterance=new SpeechSynthesisUtterance(text);
+    descriptionUtterance=utterance;
+    utterance.lang='pt-BR';
+    utterance.rate=0.95;
+    utterance.onend=()=>finishDescriptionSpeech(utterance);
+    utterance.onerror=()=>finishDescriptionSpeech(utterance);
+    readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
+    const synthesis=window.speechSynthesis;
+    const voices=synthesis.getVoices().filter(item=>/^pt(?:-BR)?$/i.test(item.lang));
+    const preferredVoice=voices.find(item=>/natural|enhanced|neural|online|google|microsoft/i.test(item.name));
+    const brazilianVoice=voices.find(item=>/^pt-BR$/i.test(item.lang));
+    const voice=preferredVoice||brazilianVoice||voices.find(item=>item.default)||voices[0];
+    if(voice)utterance.voice=voice;
+    synthesis.cancel();
+    synthesis.speak(utterance);
   }
   readDescriptionButton.addEventListener('click',startDescriptionSpeech);
-  $('#foodDialog').addEventListener('close',stopDescriptionSpeech);
-  function showDish(id){
+  $('#foodDialog').addEventListener('close',stopDescriptionSpeech);  function showDish(id){
     const dish=dishes.find(item=>item.id===id);
     if(!dish)return;
     stopDescriptionSpeech();
@@ -1465,7 +1294,7 @@
     notice.textContent=message;notice.dataset.kind=kind;notice.hidden=false;
   }
   let dishSaveInProgress=false;
-  $('#dishForm').addEventListener('submit',async event=>{event.preventDefault();if(dishSaveInProgress)return;const id=$('#dishId').value;const existing=dishes.find(dish=>dish.id===id);const name=$('#dishName').value.trim();const ingredients=$('#dishIngredients').value.trim();if(existing&&(name!==existing.name||ingredients!==existing.ingredients)){const password=window.prompt('Digite a senha da área restrita para alterar o nome ou as especificações.');if(password===null)return;if(password!==ownerPassword){showDishNotice('Senha incorreta. O nome e as especificações não foram alterados.');return;}}dishSaveInProgress=true;const form=$('#dishForm'),button=$('#saveDish'),previousLabel=button.innerHTML;let completed=false,audioSaved=true;form.inert=true;button.disabled=true;button.textContent='Salvando...';showDishNotice('Processando fotos e salvando o produto...','progress');try{let images=dishImages(existing||{}).filter((_,index)=>!removedDishPhotoIndexes.has(index));try{const files=selectedDishPhotos;if(files.length+images.length>5){showDishNotice(`Este produto aceita até 5 fotos. Já existem ${images.length}; remova algumas ou escolha menos fotos.`);return;}for(const file of files){if(file.size>30*1024*1024){showDishNotice('Cada foto deve ter até 30 MB.');return;}}for(const file of files)images.push(await compactImage(file));}catch(error){console.error('Não foi possível carregar as fotos:',error);showDishNotice('Não foi possível carregar as fotos.');return;}const image=images[0]||PHOTO('photo-1547592180-85f173990554');const selectedCategory=$('#dishCategory').value;let affiliateUrl='';if(isAffiliateCategory(selectedCategory)){try{const parsed=new URL($('#dishAffiliateUrl').value.trim());if(!['http:','https:'].includes(parsed.protocol))throw new Error('URL inválida');affiliateUrl=parsed.href;}catch(error){showDishNotice('Informe um link de afiliado válido começando com http:// ou https://.');$('#dishAffiliateUrl').focus();return;}}const specialStart=selectedCategory==='Especial do dia'?getSplitDateTime('dishSpecialStart'):'';const specialEnd=selectedCategory==='Especial do dia'?getSplitDateTime('dishSpecialEnd'):'';const specialSchedule=specialStart&&specialEnd?{start:specialStart,end:specialEnd}:undefined;const dish={id:id||`dish-${Date.now()}`,name,category:selectedCategory,price:Number($('#dishPrice').value),description:$('#dishDescription').value.trim(),ingredients,image,images,affiliateUrl,outOfStock:Boolean(existing?.outOfStock),...(specialSchedule?{specialSchedule}:{})};const previousDishes=dishes;dishes=existing?dishes.map(item=>item.id===id?dish:item):[...dishes,dish];try{await save();}catch(error){dishes=previousDishes;console.error('Não foi possível salvar a vitrine:',error);showDishNotice('Não foi possível gravar no armazenamento do navegador. Verifique o espaço disponível no aparelho.');return;}const descriptionText=[dish.description,dish.ingredients].filter(Boolean).join('. ');const cloudSynced=await dishSyncQueue;if(cloudSynced&&descriptionText){showDishNotice('Produto salvo. Gerando e salvando áudio natural no Google Drive...','progress');audioSaved=await prepareCatalogDescriptionAudio(descriptionText);}completed=true;resetDishForm();updateAffiliateField();render();renderAdmin();if(cloudSynced){if(descriptionText&&!audioSaved)showDishNotice('Produto salvo, mas não foi possível confirmar o áudio no Google Drive. Confira a autorização do Apps Script e tente salvar novamente.');else toast(existing?'Produto atualizado!':'Produto adicionado à vitrine!');}else{showDishNotice('Produto salvo neste aparelho. A sincronizacao com o Drive esta pendente. Use o botao de sincronizar fotos.');}}catch(error){console.error('Falha ao salvar produto:',error);showDishNotice('Não foi possível concluir o salvamento. Tente novamente.');}finally{dishSaveInProgress=false;form.inert=false;button.disabled=false;if(!completed)button.innerHTML=previousLabel;}});
+  $('#dishForm').addEventListener('submit',async event=>{event.preventDefault();if(dishSaveInProgress)return;const id=$('#dishId').value;const existing=dishes.find(dish=>dish.id===id);const name=$('#dishName').value.trim();const ingredients=$('#dishIngredients').value.trim();if(existing&&(name!==existing.name||ingredients!==existing.ingredients)){const password=window.prompt('Digite a senha da área restrita para alterar o nome ou as especificações.');if(password===null)return;if(password!==ownerPassword){showDishNotice('Senha incorreta. O nome e as especificações não foram alterados.');return;}}dishSaveInProgress=true;const form=$('#dishForm'),button=$('#saveDish'),previousLabel=button.innerHTML;let completed=false;form.inert=true;button.disabled=true;button.textContent='Salvando...';showDishNotice('Processando fotos e salvando o produto...','progress');try{let images=dishImages(existing||{}).filter((_,index)=>!removedDishPhotoIndexes.has(index));try{const files=selectedDishPhotos;if(files.length+images.length>5){showDishNotice(`Este produto aceita até 5 fotos. Já existem ${images.length}; remova algumas ou escolha menos fotos.`);return;}for(const file of files){if(file.size>30*1024*1024){showDishNotice('Cada foto deve ter até 30 MB.');return;}}for(const file of files)images.push(await compactImage(file));}catch(error){console.error('Não foi possível carregar as fotos:',error);showDishNotice('Não foi possível carregar as fotos.');return;}const image=images[0]||PHOTO('photo-1547592180-85f173990554');const selectedCategory=$('#dishCategory').value;let affiliateUrl='';if(isAffiliateCategory(selectedCategory)){try{const parsed=new URL($('#dishAffiliateUrl').value.trim());if(!['http:','https:'].includes(parsed.protocol))throw new Error('URL inválida');affiliateUrl=parsed.href;}catch(error){showDishNotice('Informe um link de afiliado válido começando com http:// ou https://.');$('#dishAffiliateUrl').focus();return;}}const specialStart=selectedCategory==='Especial do dia'?getSplitDateTime('dishSpecialStart'):'';const specialEnd=selectedCategory==='Especial do dia'?getSplitDateTime('dishSpecialEnd'):'';const specialSchedule=specialStart&&specialEnd?{start:specialStart,end:specialEnd}:undefined;const dish={id:id||`dish-${Date.now()}`,name,category:selectedCategory,price:Number($('#dishPrice').value),description:$('#dishDescription').value.trim(),ingredients,image,images,affiliateUrl,outOfStock:Boolean(existing?.outOfStock),...(specialSchedule?{specialSchedule}:{})};const previousDishes=dishes;dishes=existing?dishes.map(item=>item.id===id?dish:item):[...dishes,dish];try{await save();}catch(error){dishes=previousDishes;console.error('Não foi possível salvar a vitrine:',error);showDishNotice('Não foi possível gravar no armazenamento do navegador. Verifique o espaço disponível no aparelho.');return;}const cloudSynced=await dishSyncQueue;completed=true;resetDishForm();updateAffiliateField();render();renderAdmin();if(cloudSynced){toast(existing?'Produto atualizado!':'Produto adicionado à vitrine!');}else{showDishNotice('Produto salvo neste aparelho. A sincronizacao com o Drive esta pendente. Use o botao de sincronizar fotos.');}}catch(error){console.error('Falha ao salvar produto:',error);showDishNotice('Não foi possível concluir o salvamento. Tente novamente.');}finally{dishSaveInProgress=false;form.inert=false;button.disabled=false;if(!completed)button.innerHTML=previousLabel;}});
   customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));});
   const dishSchedule=document.createElement('div');dishSchedule.id='dishSpecialSchedule';dishSchedule.className='dish-special-schedule wide';dishSchedule.hidden=true;dishSchedule.innerHTML='<p>O período é opcional. Se informar início e fim, o item ficará indisponível fora desse intervalo.</p><fieldset class="schedule-point"><legend>Disponível a partir de</legend><label>Data<input id="dishSpecialStartDate" type="date"></label><label>Hora<input id="dishSpecialStartTime" type="time"></label></fieldset><fieldset class="schedule-point"><legend>Disponível até</legend><label>Data<input id="dishSpecialEndDate" type="date"></label><label>Hora<input id="dishSpecialEndTime" type="time"></label></fieldset>';$('#dishCategory').closest('label').after(dishSchedule);
   $('#dishForm').addEventListener('submit',event=>{if($('#dishCategory').value!=='Especial do dia')return;const start=getSplitDateTime('dishSpecialStart'),end=getSplitDateTime('dishSpecialEnd');if(!start&&!end)return;if(!start||!end||new Date(end)<=new Date(start)){event.preventDefault();event.stopImmediatePropagation();toast('Preencha o início e o fim do período, com o fim depois do início.');}},true);

@@ -672,7 +672,6 @@
     }
     if(status.status!=='ready'){
       if(status.status==='error')throw new Error(status.message||'Não foi possível buscar o áudio salvo.');
-      readDescriptionButton.innerHTML='<span aria-hidden="true">⏳</span> Preparando leitura natural';
       await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'synthesizeCatalogSpeech',requestId,text})});
       status={status:'pending'};
       for(let attempt=0;attempt<100;attempt++){
@@ -733,11 +732,11 @@
     synthesis.resume();
     synthesis.speak(utterance);
   }
-  readDescriptionButton.addEventListener('click',()=>{
+  function startDescriptionSpeech(){
     if(descriptionSpeechActive){stopDescriptionSpeech();return;}
     const description=$('#detailDescription').textContent.trim();
     const specifications=$('#detailIngredients').textContent.trim();
-    const text=[description&&`Descrição: ${description}`,specifications&&`Especificações: ${specifications}`].filter(Boolean).join('. ');
+    const text=[description,specifications].filter(Boolean).join('. ');
     if(!text){toast('Este item não tem descrição nem especificações para ler.');return;}
     descriptionSpeechActive=true;
     const token=++descriptionSpeechToken;
@@ -747,7 +746,6 @@
       descriptionAudioContext=new AudioContextClass();
       descriptionAudioContext.resume().catch(()=>{});
     }catch(error){descriptionSpeechActive=false;toast('Não foi possível iniciar o áudio neste navegador.');return;}
-    readDescriptionButton.innerHTML='<span aria-hidden="true">🔎</span> Buscando áudio salvo';
     playGeminiDescription(text,token,descriptionAudioContext).catch(error=>{
       if(token!==descriptionSpeechToken)return;
       if(descriptionAudioContext){const context=descriptionAudioContext;descriptionAudioContext=null;context.close().catch(()=>{});}
@@ -755,7 +753,8 @@
       toast(detail?`Voz natural indisponível: ${detail}`:'A voz natural está indisponível agora. Vou usar a voz do aparelho.');
       speakWithDeviceVoice(text,token);
     });
-  });
+  }
+  readDescriptionButton.addEventListener('click',startDescriptionSpeech);
   $('#foodDialog').addEventListener('close',stopDescriptionSpeech);
   function showDish(id){
     const dish=dishes.find(item=>item.id===id);
@@ -796,6 +795,7 @@
         order.textContent='';
       }
       $('#foodDialog').showModal();
+      if(!readDescriptionButton.hidden)startDescriptionSpeech();
       return;
     }
     const phone=String(business.whatsapp||'').replace(/\D/g,'');
@@ -814,6 +814,7 @@
     }
     renderBusinessHours();
     $('#foodDialog').showModal();
+    if(!readDescriptionButton.hidden)startDescriptionSpeech();
   }
   $('#whatsappOrder').addEventListener('click',event=>{
     const order=event.currentTarget;

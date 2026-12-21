@@ -119,13 +119,10 @@
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   let speechRecognition = null;
   let pendingInstallPrompt = null;
-  const installPrompt = $('#installPrompt');
   let installAppName = String(business.installAppName || read('assisInstallAppName', 'Sabor do Nordeste')).trim() || 'Sabor do Nordeste';
   let hideInstallPrompt = Boolean(read('assisHideInstallPrompt', false));
   function applyInstallAppName() {
     const title = installAppName;
-    installPrompt.querySelector('#installPromptTitle').textContent = `Instale ${title}`;
-    installPrompt.querySelector('span:not(.install-prompt-icon)').textContent = `Instale ${title} e acompanhe as novidades da vitrine.`;
     $('#installHelpDialog h2').textContent = `Instale ${title}`;
     document.querySelector('meta[name="apple-mobile-web-app-title"]').content = title.slice(0, 15);
     const manifestLink = document.querySelector('link[rel="manifest"]');
@@ -138,29 +135,21 @@
   const isInstalledApp = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
   const installAppSide=$('#installAppSide');
   installAppSide.hidden=isInstalledApp;
-  function installSeasonForBrazilMonth(month=new Date().getMonth()+1){
-    if(month===12||month<=2)return'summer';
-    if(month<=5)return'autumn';
-    if(month<=8)return'winter';
-    return'spring';
-  }
-  installPrompt.dataset.season=installSeasonForBrazilMonth();
-  installPrompt.hidden = true;
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     pendingInstallPrompt = event;
   });
   window.addEventListener('appinstalled', () => {
     pendingInstallPrompt = null;
-    installPrompt.hidden = true;
     installAppSide.hidden = true;
     toast('Aplicativo instalado com sucesso!');
   });
   async function openInstallAction(){
     if (pendingInstallPrompt) {
-      pendingInstallPrompt.prompt();
-      await pendingInstallPrompt.userChoice;
-      pendingInstallPrompt = null;
+      const prompt=pendingInstallPrompt;
+      pendingInstallPrompt=null;
+      prompt.prompt();
+      await prompt.userChoice;
       return;
     }
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -169,14 +158,7 @@
       : 'Abra o menu do navegador e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.';
     installHelpDialog.showModal();
   }
-  $('#installApp').addEventListener('click',openInstallAction);
-  installAppSide.addEventListener('click',()=>{
-    installPrompt.dataset.season=installSeasonForBrazilMonth();
-    installPrompt.hidden=false;
-  });
-  $('#dismissInstall').addEventListener('click', () => {
-    installPrompt.hidden = true;
-  });
+  installAppSide.addEventListener('click',openInstallAction);
   $('#installHelpClose').addEventListener('click', () => installHelpDialog.close());
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', () => {
@@ -316,7 +298,7 @@
       else if (!catalogPending && dishRevision===startingDishRevision && Array.isArray(data.dishes)) { dishes = data.dishes; await writeCatalog(dishes); changed = true; }
       if (catalogPending && !remoteResetAt && data.imageStorage==='drive-v1') queueCatalogSync(structuredClone(dishes),dishRevision);
       if (data.initialized !== false && data.business && typeof data.business === 'object' && !Array.isArray(data.business)) { const {resetAt,...remoteBusiness}=data.business; business = { ...business, ...remoteBusiness, resetAt:resetAt||0 }; if(Array.isArray(business.categories)){customCategories=business.categories;localStorage.setItem('saborNordesteCategoriesV2',JSON.stringify(customCategories));} if(business.categorySchedules&&typeof business.categorySchedules==='object'){categorySchedules=business.categorySchedules;localStorage.setItem('saborNordesteCategorySchedules',JSON.stringify(categorySchedules));} if(typeof business.hideInstallPrompt==='boolean'){hideInstallPrompt=business.hideInstallPrompt;localStorage.setItem('assisHideInstallPrompt',JSON.stringify(hideInstallPrompt));} if(resetAt&&!business.heroImage&&!business.visualSettings?.backgroundImage){visualSettings={...visualSettings,backgroundImage:""};localStorage.setItem("assisVisualSettings",JSON.stringify(visualSettings));} localStorage.setItem('saborNordesteBusiness', JSON.stringify(business)); if (business.visualSettings && typeof business.visualSettings === 'object') { visualSettings = { ...visualSettings, ...business.visualSettings }; localStorage.setItem('assisVisualSettings', JSON.stringify(visualSettings)); } if (typeof business.installAppName === 'string' && business.installAppName.trim()) { installAppName = business.installAppName.trim(); localStorage.setItem('assisInstallAppName', JSON.stringify(installAppName)); applyInstallAppName(); } changed = true; }
-      if (changed) { customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));}); renderCategoryManager(); updateCategoryScheduleFields(); installPrompt.hidden=true; render(); applyVisualSettings(); applyFooterSloganSetting(); applyOgPreview(); }
+      if (changed) { customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));}); renderCategoryManager(); updateCategoryScheduleFields(); render(); applyVisualSettings(); applyFooterSloganSetting(); applyOgPreview(); }
     } catch (error) { console.error('Erro ao carregar dados da planilha:', error); }
   }
   const save = async () => {
@@ -1107,7 +1089,6 @@
     visualSettings.page=$('#configPageColor').value||visualDefaults.page;
     hideInstallPrompt=$('#configHideInstallPrompt').checked;
     localStorage.setItem('assisHideInstallPrompt',JSON.stringify(hideInstallPrompt));
-    installPrompt.hidden=true;
     const heroFile=$('#editHeroImage').files[0],backgroundFile=$('#visualBackgroundImage').files[0];
     try{
       if(backgroundFile){if(backgroundFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}visualSettings.backgroundImage=await compactImage(backgroundFile);}

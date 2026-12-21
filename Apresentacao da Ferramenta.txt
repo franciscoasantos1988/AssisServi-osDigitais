@@ -1,0 +1,41 @@
+VITRINE DIGITAL — APRESENTAÇÃO DA FERRAMENTA
+
+O QUE É
+A Vitrine Digital é uma ferramenta para apresentar produtos e serviços pela internet. Ela cria uma página simples, organizada e adaptada para celular, que pode ser compartilhada com clientes por um link.
+
+O QUE É POSSÍVEL FAZER
+- Cadastrar produtos e serviços com nome, preço, descrição e especificações.
+- Organizar os itens por categorias, como Produtos, Serviços e Especial do dia.
+- Adicionar fotos aos itens e manter uma imagem principal para cada produto.
+- Programar o período em que um item Especial do dia ficará disponível.
+- Personalizar o nome da empresa, a frase de apresentação, o endereço e a imagem do topo.
+- Ajustar a posição e o zoom da imagem do topo.
+- Personalizar cores, textos e outros elementos visuais da página.
+- Informar o WhatsApp da empresa para receber solicitações dos clientes.
+- Configurar horário de atendimento e taxa de entrega.
+- Compartilhar a vitrine pelo botão Compartilhar vitrine.
+- Permitir que o cliente instale a vitrine na tela inicial do celular como aplicativo, quando o navegador oferecer essa opção.
+- Sincronizar o catálogo e suas fotos com o Google Drive, usando a integração configurada no projeto.
+
+VANTAGENS
+- O cliente encontra produtos, serviços, preços e informações em um único lugar.
+- O link pode ser enviado pelo WhatsApp e por outras redes sociais.
+- A página funciona em celulares e computadores.
+- A empresa pode atualizar a vitrine pelo painel de gerenciamento.
+- As categorias facilitam a navegação quando há vários itens cadastrados.
+- O carrinho ajuda o cliente a organizar o pedido antes de falar com a empresa.
+- A imagem do topo e a aparência da página podem combinar com a identidade do negócio.
+- A instalação na tela inicial facilita o acesso recorrente dos clientes.
+
+COMO FUNCIONA PARA O CLIENTE
+1. A empresa envia o link da vitrine.
+2. O cliente abre a página e navega pelas categorias.
+3. O cliente consulta fotos, preços e detalhes.
+4. O cliente escolhe os itens e prepara a solicitação.
+5. A solicitação pode ser enviada para o WhatsApp da empresa, quando esse número estiver configurado.
+
+PARA QUEM É INDICADA
+A ferramenta pode ser usada por lanchonetes, restaurantes, lojas, prestadores de serviços e pequenos negócios que queiram mostrar o que oferecem por meio de uma página própria.
+
+RESUMO
+A Vitrine Digital reúne catálogo, fotos, preços, informações do negócio e compartilhamento em um único endereço. Ela ajuda a empresa a apresentar seus produtos e facilita para o cliente consultar opções e iniciar um pedido.

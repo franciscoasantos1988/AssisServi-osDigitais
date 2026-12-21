@@ -79,7 +79,7 @@
     if (!customCategories.some(item => String(item).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR') === name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR'))) customCategories.push(name);
   });
   localStorage.setItem('saborNordesteCategoriesV2', JSON.stringify(customCategories));
-  const defaultBusiness={name:'LANCHONETE SABOR DO NORDESTE',tagline:'Pizzas artesanais com sabor e tradição nordestina.',address:'',whatsapp:'',openTime:'',closeTime:'',deliveryFee:null,specialHours:[],resetAt:Number(localStorage.getItem('saborNordesteResetAt'))||0};
+  const defaultBusiness={name:'Sua empresa',tagline:'Conheça nossos produtos e serviços.',address:'',whatsapp:'',openTime:'',closeTime:'',deliveryFee:null,specialHours:[],resetAt:Number(localStorage.getItem('saborNordesteResetAt'))||0};
   let business = {...defaultBusiness,...read('saborNordesteBusiness', {})};
   // Keep the saved WhatsApp cover from the catalog settings when one exists.
   const defaultOgImage = document.querySelector('meta[property="og:image"]')?.content || new URL('capa-compartilhamento-v2.jpg', location.href).href;
@@ -107,8 +107,6 @@
     }
   }
   applyOgPreview();
-  if (business.name === 'ASSIS SERVIÇOS DIGITAIS') business.name = 'LANCHONETE SABOR DO NORDESTE';
-  if (business.tagline.startsWith('Impressão, criatividade')) business.tagline = 'Pizzas artesanais com sabor e tradição nordestina.';
   let ownerPassword = localStorage.getItem('saborNordesteOwnerPassword') || '1410';
   let category = 'Todos';
   let searchTerm = '';
@@ -119,7 +117,7 @@
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   let speechRecognition = null;
   let pendingInstallPrompt = null;
-  let installAppName = String(business.installAppName || read('assisInstallAppName', 'Sabor do Nordeste')).trim() || 'Sabor do Nordeste';
+  let installAppName = String(business.installAppName || read('assisInstallAppName', 'Minha vitrine')).trim() || 'Minha vitrine';
   let hideInstallPrompt = Boolean(read('assisHideInstallPrompt', false));
   function applyInstallAppName() {
     const title = installAppName;
@@ -438,6 +436,7 @@
   }
   function render(){
     const hero=$('.hero');
+    document.title=business.name?`${business.name} | Vitrine Digital`:'Vitrine Digital';
     hero.classList.toggle('has-custom-image',Boolean(business.heroImage));
     updateHeroPhoto(business.heroImage,Number(business.heroPositionX??50),Number(business.heroPosition??50),Number(business.heroZoom??100));
     hero.style.backgroundImage=business.heroImage?'none':business.resetAt?'none':'';
@@ -849,7 +848,7 @@
     $('#heroPositionValue').textContent=`Horizontal ${x}% · vertical ${y}% · zoom ${zoom}%`;
     updateHeroPhoto(heroImageDraft||business.heroImage,x,y,zoom);
   });
-  const visualDefaults={page:'#f4ead8',heroText:'#fffaf0',sectionText:'#39231d',productText:'#39231d',footerText:'#765f50',button:'#a83220',backgroundImage:'',opacity:35,bgX:50,bgY:50,bgSize:100,headingFont:'Georgia',bodyFont:'Arial',productFont:'Georgia',specificationsTitle:'Especificações',menuTitle:'Nosso cardápio',menuTitleHidden:false,menuEyebrow:'PIZZAS ARTESANAIS',menuEyebrowHidden:false,heroEyebrowHidden:false,footerSloganHidden:false,cartEnabled:true};
+  const visualDefaults={page:'#f4ead8',heroText:'#fffaf0',sectionText:'#39231d',productText:'#39231d',footerText:'#765f50',button:'#a83220',backgroundImage:'',opacity:35,bgX:50,bgY:50,bgSize:100,headingFont:'Georgia',bodyFont:'Arial',productFont:'Georgia',specificationsTitle:'Especificações',menuTitle:'Nossa vitrine',menuTitleHidden:false,menuEyebrow:'PRODUTOS E SERVIÇOS',menuEyebrowHidden:false,heroEyebrowHidden:false,footerSloganHidden:false,cartEnabled:true};
   visualDefaults.heroTextBorder='#172343';
   visualDefaults.heroTextBorderWidth=1;
   visualDefaults.heroTextX=0;
@@ -1461,10 +1460,12 @@
   updateAffiliateField();
   $('.admin-tabs [data-tab="visual"]')?.remove();
   $('#ownerButton').disabled=true;
-  void initializeCatalog().then(()=>{
-    $('#ownerButton').disabled=false;
-    render();
-    window.setInterval(()=>{renderBusinessHours();render();}, 1000);
-    void loadFromSheet();
+  void initializeCatalog().then(async()=>{
+    try{
+      $('#ownerButton').disabled=false;
+      render();
+      window.setInterval(()=>{renderBusinessHours();render();}, 1000);
+      await loadFromSheet();
+    }finally{document.body.classList.add('catalog-ready');}
   });
 })();

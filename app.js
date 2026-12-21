@@ -572,9 +572,35 @@
   function renderBusinessHours(){const badge=$('#openBadge');const now=new Date();const dateKey=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;const special=hoursForDay(now);const openTime=special.openTime;const closeTime=special.closeTime;const isOpen=isBusinessOpen(now);if(special?.closed){badge.innerHTML='<i></i> Fechado hoje';}else if(!openTime||!closeTime){badge.innerHTML=`<i></i> Horário não informado`;}else{badge.innerHTML=`<i></i> ${isOpen?'Aberto agora':'Fechado'} · ${openTime} às ${closeTime}${special.special?' · especial':''}`;}badge.classList.toggle('closed',!isOpen);const addButton=$('#addToCart');const selected=dishes.find(item=>item.id===selectedDishId);const usesDishSchedule=isSpecialCategory(selected?.category);const available=usesDishSchedule?isDishAvailable(selected):isOpen;addButton.disabled=!available;addButton.setAttribute('aria-disabled',String(!available));addButton.classList.toggle('closed-hours',!available);if(available){addButton.innerHTML='Adicionar à solicitação <span>＋</span>';addButton.removeAttribute('aria-label');}else{const next=usesDishSchedule?null:nextBusinessOpening(now);if(next){const seconds=Math.max(0,Math.floor((next-now)/1000));const hours=Math.floor(seconds/3600);const minutes=Math.floor((seconds%3600)/60);const remaining=seconds%60;const clock=`${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(remaining).padStart(2,'0')}`;addButton.innerHTML=`Adicionar à solicitação <span class="closed-countdown">◷ ${clock}</span>`;addButton.setAttribute('aria-label',`Adicionar à solicitação indisponível. Abre em ${clock}`);}else{addButton.innerHTML=`Adicionar à solicitação <span class="closed-countdown">◷ ${usesDishSchedule?'Fora do período':'Horário indisponível'}</span>`;addButton.setAttribute('aria-label',usesDishSchedule?'Adicionar à solicitação indisponível. Fora do período programado':'Adicionar à solicitação indisponível. Horário de abertura não informado');}}}
   function updateDetailGallery(){const image=$('#detailImage');setDishImage(image,detailImages[detailImageIndex]);$('#detailImageCount').textContent=`${detailImageIndex+1} / ${detailImages.length}`;$('#detailImageCount').hidden=detailImages.length<2;$('#detailPrevious').hidden=detailImages.length<2;$('#detailNext').hidden=detailImages.length<2;}
   $('#detailPrevious').addEventListener('click',()=>{detailImageIndex=(detailImageIndex+detailImages.length-1)%detailImages.length;updateDetailGallery();});$('#detailNext').addEventListener('click',()=>{detailImageIndex=(detailImageIndex+1)%detailImages.length;updateDetailGallery();});
+  const readDescriptionButton=$('#readDescription');
+  function stopDescriptionSpeech(){
+    descriptionUtterance=null;
+    if('speechSynthesis' in window)window.speechSynthesis.cancel();
+    readDescriptionButton.innerHTML='<span aria-hidden="true">🔊</span> Ouvir descrição e especificações';
+  }
+  function finishDescriptionSpeech(){descriptionUtterance=null;readDescriptionButton.innerHTML='<span aria-hidden="true">🔊</span> Ouvir descrição e especificações';}
+  let descriptionUtterance=null;
+  readDescriptionButton.addEventListener('click',()=>{
+    if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){toast('Este navegador não oferece leitura por voz.');return;}
+    if(descriptionUtterance){stopDescriptionSpeech();return;}
+    const description=$('#detailDescription').textContent.trim();
+    const specifications=$('#detailIngredients').textContent.trim();
+    const text=[description&&`Descrição: ${description}`,specifications&&`Especificações: ${specifications}`].filter(Boolean).join('. ');
+    if(!text){toast('Este item não tem descrição nem especificações para ler.');return;}
+    descriptionUtterance=new SpeechSynthesisUtterance(text);
+    descriptionUtterance.lang='pt-BR';
+    const voice=window.speechSynthesis.getVoices().find(item=>/^pt-BR$/i.test(item.lang))||window.speechSynthesis.getVoices().find(item=>/^pt/i.test(item.lang));
+    if(voice)descriptionUtterance.voice=voice;
+    descriptionUtterance.onend=finishDescriptionSpeech;
+    descriptionUtterance.onerror=finishDescriptionSpeech;
+    readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
+    window.speechSynthesis.speak(descriptionUtterance);
+  });
+  $('#foodDialog').addEventListener('close',stopDescriptionSpeech);
   function showDish(id){
     const dish=dishes.find(item=>item.id===id);
     if(!dish)return;
+    stopDescriptionSpeech();
     detailImages=dishImages(dish);
     detailImageIndex=0;
     $('#detailImage').alt=dish.name;
@@ -582,6 +608,7 @@
     $('#detailCategory').textContent=dish.category.toUpperCase();
     $('#detailName').textContent=dish.name;
     $('#detailDescription').textContent=dish.description||'';
+    readDescriptionButton.hidden=!(dish.description?.trim()||dish.ingredients?.trim());
     $('#detailIngredients').textContent=dish.ingredients;
     $('#detailPrice').textContent=money(dish.price);
     $('#foodDialog').querySelector('.stock-notice')?.remove();

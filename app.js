@@ -118,7 +118,7 @@
   let speechRecognition = null;
   let pendingInstallPrompt = null;
   let installAppName = String(business.installAppName || read('assisInstallAppName', 'Minha vitrine')).trim() || 'Minha vitrine';
-  let hideInstallPrompt = Boolean(read('assisHideInstallPrompt', false));
+  
   function applyInstallAppName() {
     const title = installAppName;
     $('#installHelpDialog h2').textContent = `Instale ${title}`;
@@ -251,7 +251,7 @@
     try {
       const resetAt=Number(localStorage.getItem('saborNordesteResetAt'))||Number(business.resetAt)||0;
       const revision='business_'+Date.now()+'_'+Math.random().toString(36).slice(2);
-      if(payload.business)payload={...payload,revision,business:{...payload.business,resetAt,categories:[...customCategories],categorySchedules:structuredClone(categorySchedules),hideInstallPrompt:Boolean(hideInstallPrompt),visualSettings:{...visualSettings}}};
+      if(payload.business)payload={...payload,revision,business:{...payload.business,resetAt,categories:[...customCategories],categorySchedules:structuredClone(categorySchedules),visualSettings:{...visualSettings}}};
       await fetch(API_URL, {
         method: 'POST',
         mode: 'no-cors',
@@ -295,7 +295,7 @@
       if (data.initialized === false) { dishes = []; markCatalogPending(false); await writeCatalog(dishes); changed = true; }
       else if (!catalogPending && dishRevision===startingDishRevision && Array.isArray(data.dishes)) { dishes = data.dishes; await writeCatalog(dishes); changed = true; }
       if (catalogPending && !remoteResetAt && data.imageStorage==='drive-v1') queueCatalogSync(structuredClone(dishes),dishRevision);
-      if (data.initialized !== false && data.business && typeof data.business === 'object' && !Array.isArray(data.business)) { const {resetAt,...remoteBusiness}=data.business; business = { ...business, ...remoteBusiness, resetAt:resetAt||0 }; if(Array.isArray(business.categories)){customCategories=business.categories;localStorage.setItem('saborNordesteCategoriesV2',JSON.stringify(customCategories));} if(business.categorySchedules&&typeof business.categorySchedules==='object'){categorySchedules=business.categorySchedules;localStorage.setItem('saborNordesteCategorySchedules',JSON.stringify(categorySchedules));} if(typeof business.hideInstallPrompt==='boolean'){hideInstallPrompt=business.hideInstallPrompt;localStorage.setItem('assisHideInstallPrompt',JSON.stringify(hideInstallPrompt));} if(resetAt&&!business.heroImage&&!business.visualSettings?.backgroundImage){visualSettings={...visualSettings,backgroundImage:""};localStorage.setItem("assisVisualSettings",JSON.stringify(visualSettings));} localStorage.setItem('saborNordesteBusiness', JSON.stringify(business)); if (business.visualSettings && typeof business.visualSettings === 'object') { visualSettings = { ...visualSettings, ...business.visualSettings }; localStorage.setItem('assisVisualSettings', JSON.stringify(visualSettings)); } if (typeof business.installAppName === 'string' && business.installAppName.trim()) { installAppName = business.installAppName.trim(); localStorage.setItem('assisInstallAppName', JSON.stringify(installAppName)); applyInstallAppName(); } changed = true; }
+      if (data.initialized !== false && data.business && typeof data.business === 'object' && !Array.isArray(data.business)) { const {resetAt,...remoteBusiness}=data.business; business = { ...business, ...remoteBusiness, resetAt:resetAt||0 }; if(Array.isArray(business.categories)){customCategories=business.categories;localStorage.setItem('saborNordesteCategoriesV2',JSON.stringify(customCategories));} if(business.categorySchedules&&typeof business.categorySchedules==='object'){categorySchedules=business.categorySchedules;localStorage.setItem('saborNordesteCategorySchedules',JSON.stringify(categorySchedules));}  if(resetAt&&!business.heroImage&&!business.visualSettings?.backgroundImage){visualSettings={...visualSettings,backgroundImage:""};localStorage.setItem("assisVisualSettings",JSON.stringify(visualSettings));} localStorage.setItem('saborNordesteBusiness', JSON.stringify(business)); if (business.visualSettings && typeof business.visualSettings === 'object') { visualSettings = { ...visualSettings, ...business.visualSettings }; localStorage.setItem('assisVisualSettings', JSON.stringify(visualSettings)); } if (typeof business.installAppName === 'string' && business.installAppName.trim()) { installAppName = business.installAppName.trim(); localStorage.setItem('assisInstallAppName', JSON.stringify(installAppName)); applyInstallAppName(); } changed = true; }
       if (changed) { customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));}); renderCategoryManager(); updateCategoryScheduleFields(); render(); applyVisualSettings(); applyFooterSloganSetting(); applyOgPreview(); }
     } catch (error) { console.error('Erro ao carregar dados da planilha:', error); }
   }
@@ -639,7 +639,8 @@
     synthesis.speak(utterance);
   }
   readDescriptionButton.addEventListener('click',startDescriptionSpeech);
-  $('#foodDialog').addEventListener('close',stopDescriptionSpeech);  function showDish(id){
+  $('#foodDialog').addEventListener('close',stopDescriptionSpeech);
+  function showDish(id){
     const dish=dishes.find(item=>item.id===id);
     if(!dish)return;
     stopDescriptionSpeech();
@@ -973,7 +974,7 @@
   const configPanel=document.createElement('section');configPanel.className='admin-panel';configPanel.id='panel-config';configPanel.hidden=true;configPanel.innerHTML='<form id="configForm"><p>Configure os textos exibidos nas seções da vitrine.</p><div class="form-grid"><label class="wide">Título do cardápio na tela inicial<input id="configMenuTitle" type="text" maxlength="60" placeholder="Ex.: Nosso cardápio"></label><label class="wide"><input id="configMenuTitleHidden" type="checkbox"> Ocultar “Nosso cardápio” na tela inicial</label><label class="wide">Texto superior do cardápio<input id="configMenuEyebrow" type="text" maxlength="60" placeholder="Ex.: PIZZAS ARTESANAIS"></label><label class="wide"><input id="configMenuEyebrowHidden" type="checkbox"> Ocultar “PIZZAS ARTESANAIS” na tela inicial</label><label class="wide">Título da seção de especificações<input id="configSpecificationsTitle" type="text" placeholder="Ex.: Ingredientes"></label><label>Cor de fundo da página<input id="configPageColor" type="color"></label></div><div class="form-actions"><button class="primary-button">Salvar configurações <span>✓</span></button></div></form>';$('#panel-security').after(configPanel);
   configPanel.querySelector('#configMenuEyebrowHidden').closest('label').insertAdjacentHTML('afterend','<label class="wide"><input id="configFooterSloganHidden" type="checkbox"> Ocultar “Sua ideia impressa com capricho” no rodapé</label>');
   configPanel.querySelector('#configFooterSloganHidden').closest('label').insertAdjacentHTML('beforebegin','<label class="wide"><input id="configHeroEyebrowHidden" type="checkbox"> Ocultar “TRADIÇÃO EM CADA FATIA” no topo</label>');
-  configPanel.querySelector('.form-grid').insertAdjacentHTML('afterbegin','<label class="wide">Nome do aplicativo instalado<input id="configInstallAppName" type="text" maxlength="40" placeholder="Ex.: Sabor do Nordeste" required><small>Este nome será usado quando o cliente adicionar a vitrine à tela inicial.</small></label><label class="wide"><input id="configHideInstallPrompt" type="checkbox"> Ocultar aviso de instalação do aplicativo</label>');
+  configPanel.querySelector('.form-grid').insertAdjacentHTML('afterbegin','<label class="wide">Nome do aplicativo instalado<input id="configInstallAppName" type="text" maxlength="40" placeholder="Ex.: Sabor do Nordeste" required><small>Este nome será usado quando o cliente adicionar a vitrine à tela inicial.</small></label>');
   const menuTitleLabel=configPanel.querySelector('#configMenuTitle').closest('label');
   const menuTitleHiddenLabel=configPanel.querySelector('#configMenuTitleHidden').closest('label');
   const menuTitleRow=document.createElement('div');menuTitleRow.className='wide config-title-row';
@@ -1001,7 +1002,7 @@
   const configFormGrid=configPanel.querySelector('.form-grid');
   configFormGrid.before(configSubnav);
   configFormGrid.before(configBrandView,configMoreView);
-  const fieldView={configInstallAppName:'integrations',configHideInstallPrompt:'more',visualCartEnabled:'more',configMenuTitle:'hero',configMenuTitleHidden:'hero',configMenuEyebrow:'hero',configMenuEyebrowHidden:'hero',configSpecificationsTitle:'hero',configPageColor:'brand',configHeroEyebrowHidden:'hero',configFooterSloganHidden:'hero',configFooterAddressEnabled:'more',configFooterPhoneEnabled:'more',editHeroImage:'hero',heroPosition:'hero',editMapsUrl:'integrations'};
+  const fieldView={configInstallAppName:'integrations',visualCartEnabled:'more',configMenuTitle:'hero',configMenuTitleHidden:'hero',configMenuEyebrow:'hero',configMenuEyebrowHidden:'hero',configSpecificationsTitle:'hero',configPageColor:'brand',configHeroEyebrowHidden:'hero',configFooterSloganHidden:'hero',configFooterAddressEnabled:'more',configFooterPhoneEnabled:'more',editHeroImage:'hero',heroPosition:'hero',editMapsUrl:'integrations'};
   configFormGrid.querySelectorAll('label').forEach(label=>{
     if(label.closest('.config-title-row'))return;
     const control=label.querySelector('input,select,textarea');
@@ -1134,7 +1135,7 @@
   function fillConfigForm(){
     if(!$('#configFooterAddressEnabled'))$('#configFooterSloganHidden').closest('label').insertAdjacentHTML('afterend','<label class="wide"><input id="configFooterAddressEnabled" type="checkbox"> Exibir endereço no rodapé</label><label class="wide"><input id="configFooterPhoneEnabled" type="checkbox"> Exibir telefone no rodapé</label>');
     $('#configInstallAppName').value=installAppName;
-    $('#configHideInstallPrompt').checked=hideInstallPrompt;
+    
     $('#configMenuTitle').value=visualSettings.menuTitle??visualDefaults.menuTitle;
     $('#configMenuTitleHidden').checked=Boolean(visualSettings.menuTitleHidden);
     $('#configMenuEyebrow').value=visualSettings.menuEyebrow??visualDefaults.menuEyebrow;
@@ -1183,13 +1184,11 @@
     visualSettings.menuEyebrowHidden=$('#configMenuEyebrowHidden').checked;
     visualSettings.specificationsTitle=$('#configSpecificationsTitle').value.trim()||visualDefaults.specificationsTitle;
     visualSettings.page=$('#configPageColor').value||visualDefaults.page;
-    hideInstallPrompt=$('#configHideInstallPrompt').checked;
-    localStorage.setItem('assisHideInstallPrompt',JSON.stringify(hideInstallPrompt));
     const heroFile=$('#editHeroImage').files[0],backgroundFile=$('#visualBackgroundImage').files[0];
     try{
       if(backgroundFile){if(backgroundFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}visualSettings.backgroundImage=await compactImage(backgroundFile);}
       if(heroFile){if(heroFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}business={...business,heroImage:heroImageDraft||await compactImage(heroFile,1600,0.86)};heroImageDraft=business.heroImage;visualSettings.backgroundImage=business.heroImage;}
-      business={...business,installAppName,hideInstallPrompt,heroPositionX:Number($('#heroPositionX').value),heroPosition:Number($('#heroPosition').value),heroZoom:Number($('#heroZoom').value),visualSettings:{...visualSettings}};
+      business={...business,installAppName,heroPositionX:Number($('#heroPositionX').value),heroPosition:Number($('#heroPosition').value),heroZoom:Number($('#heroZoom').value),visualSettings:{...visualSettings}};
       localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
       localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));
       applyVisualSettings();applyFooterSloganSetting();fillVisualForm();render();
@@ -1409,7 +1408,7 @@
   $('#categoryForm').addEventListener('submit',async event=>{event.preventDefault();const input=$('#newCategory');const name=input.value.trim();if(!name)return;if(customCategories.some(item=>item.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){toast('Essa categoria já existe.');return;}customCategories.push(name);localStorage.setItem('saborNordesteCategoriesV2',JSON.stringify(customCategories));business={...business,categories:customCategories};$('#dishCategory').add(new Option(name,name));renderCategoryManager();render();input.value='';if(await syncToSheet({action:'saveBusiness',business}))toast('Categoria salva na planilha!');});
   $('#categoryManager').addEventListener('click',async event=>{const button=event.target.closest('[data-remove-category]');if(!button)return;const name=button.dataset.removeCategory;if(fixedCategories.includes(name)){toast('Essa categoria é fixa.');return;}const password=window.prompt(`Digite a senha da área restrita para remover a categoria “${name}”.`);if(password===null)return;if(password!==ownerPassword){toast('Senha incorreta. A categoria não foi removida.');return;}if(dishes.some(item=>item.category===name)){toast('Mova os produtos desta categoria antes de excluí-la.');return;}customCategories=customCategories.filter(item=>item!==name);localStorage.setItem('saborNordesteCategoriesV2',JSON.stringify(customCategories));business={...business,categories:customCategories};$('#dishCategory').querySelector(`option[value="${CSS.escape(name)}"]`)?.remove();renderCategoryManager();render();if(await syncToSheet({action:'saveBusiness',business}))toast('Categoria removida da planilha.');});
   $('#cancelEdit').addEventListener('click',resetDishForm);
-  $('#adminList').addEventListener('click',async event=>{const stock=event.target.closest('[data-stock]');const edit=event.target.closest('[data-edit]');const remove=event.target.closest('[data-delete]');if(stock){const dish=dishes.find(item=>item.id===stock.dataset.stock);if(!dish)return;const password=window.prompt(`Digite a senha da área restrita para ${dish.outOfStock?'marcar como disponível':'marcar como em falta'} “${dish.name}”.`);if(password===null)return;if(password!==ownerPassword){toast('Senha incorreta. O estoque não foi alterado.');return;}dish.outOfStock=!dish.outOfStock;try{await save();render();renderAdmin();toast(dish.outOfStock?'Produto marcado como em falta.':'Produto marcado como disponível.');}catch(error){dish.outOfStock=!dish.outOfStock;console.error('Não foi possível salvar o estoque:',error);toast('Não foi possível salvar a alteração.');}return;}if(edit){setDishAdminView('form');editDish(edit.dataset.edit);}if(remove){const dish=dishes.find(item=>item.id===remove.dataset.delete);if(dish&&confirm(`Excluir “${dish.name}” do cardápio?`)){const previousDishes=dishes;dishes=dishes.filter(item=>item.id!==dish.id);try{await save();render();renderAdmin();toast('Produto removido.');}catch(error){dishes=previousDishes;console.error(error);toast('Não foi possível remover o produto.');}}}});
+  $('#adminList').addEventListener('click',async event=>{const stock=event.target.closest('[data-stock]');const edit=event.target.closest('[data-edit]');const remove=event.target.closest('[data-delete]');if(stock){const dish=dishes.find(item=>item.id===stock.dataset.stock);if(!dish)return;const password=window.prompt(`Digite a senha da área restrita para ${dish.outOfStock?'marcar como disponível':'marcar como em falta'} “${dish.name}”.`);if(password===null)return;if(password!==ownerPassword){toast('Senha incorreta. O estoque não foi alterado.');return;}dish.outOfStock=!dish.outOfStock;try{await save();render();renderAdmin();toast(dish.outOfStock?'Produto marcado como em falta.':'Produto marcado como disponível.');}catch(error){dish.outOfStock=!dish.outOfStock;console.error('Não foi possível salvar o estoque:',error);toast('Não foi possível salvar a alteração.');}return;}if(edit){setDishAdminView('form');editDish(edit.dataset.edit);}if(remove){const dish=dishes.find(item=>item.id===remove.dataset.delete);if(dish&&confirm(`Excluir “${dish.name}” do cardápio?`)){const password=await requestPassword('Digite a senha da área restrita para excluir este produto.');if(password===null)return;const previousDishes=dishes;dishes=dishes.filter(item=>item.id!==dish.id);try{await save();render();renderAdmin();toast('Produto removido.');}catch(error){dishes=previousDishes;console.error(error);toast('Não foi possível remover o produto.');}}}});
   $('#editBusinessName').required = false;
   $('#editTagline').required = false;
   $('#hoursForm').addEventListener('submit',async event=>{event.preventDefault();business.weeklyHours={};document.querySelectorAll('#weeklyHours [data-day]').forEach(row=>{business.weeklyHours[row.dataset.day]={closed:row.querySelector('[data-closed]').checked,openTime:row.querySelector('[data-open]').value,closeTime:row.querySelector('[data-close]').value};});try{localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));renderBusinessHours();toast('Horário salvo!');await syncToSheet({action:'saveBusiness',business});}catch(error){console.error('Não foi possível salvar o horário:',error);toast('Não foi possível salvar o horário.');}});
@@ -1525,6 +1524,11 @@
     }catch(error){console.warn('A cópia automática do link não ficou disponível.',error);}
     window.prompt('Copie o link da vitrine para compartilhar:',shareData.url);
   });
+  const backToTopButton=$('#backToTop');
+  function updateBackToTopVisibility(){backToTopButton.hidden=window.scrollY<320;}
+  window.addEventListener('scroll',updateBackToTopVisibility,{passive:true});
+  backToTopButton.addEventListener('click',()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
+  updateBackToTopVisibility();
   $('#cartLaunch').addEventListener('click',()=>{renderCart();$('#cartDialog').showModal();});
   $('#cartItems').addEventListener('click',event=>{const plus=event.target.closest('[data-cart-plus]');const minus=event.target.closest('[data-cart-minus]');const id=plus?.dataset.cartPlus||minus?.dataset.cartMinus;if(!id)return;const item=cart.find(entry=>entry.id===id);if(!item)return;if(plus)item.quantity++;else if(item.quantity>1)item.quantity--;else cart=cart.filter(entry=>entry.id!==id);renderCart();});
   const visualForm=$('#visualForm');

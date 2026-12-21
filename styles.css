@@ -93,6 +93,17 @@ footer .maps-link:hover{background:#f1f3e9}
 .food-photo{object-fit:fill;object-position:center;background:#eef0f4}
 @media(max-height:700px){.admin-dialog>.dialog-body{padding-top:20px;padding-bottom:18px}.form-grid label{margin:5px 0}.admin-list{max-height:24dvh}}
 .install-prompt{top:50dvh;max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overflow-y:auto}
+.install-prompt{width:min(90vw,410px);min-height:280px;justify-content:center;padding:32px 28px 26px;border:2px solid #d7e08d;background:linear-gradient(145deg,#fffefa,#edf3e8);box-shadow:0 0 0 100vmax #17221eaa,0 22px 70px #0005,0 0 28px #d7e08d55;animation:install-card-in .35s cubic-bezier(.2,.75,.3,1) both}
+.install-prompt::after{content:"✦";position:absolute;top:15px;right:48px;color:#c4653e;font-size:25px;animation:install-season-float 3s ease-in-out infinite}
+.install-prompt[data-season="summer"]{border-color:#edb955;background:linear-gradient(145deg,#fffdf0,#ffebc2)}.install-prompt[data-season="summer"]::after{content:"☀";color:#e49b20}
+.install-prompt[data-season="autumn"]{border-color:#c77947;background:linear-gradient(145deg,#fffaf2,#f5dfca)}.install-prompt[data-season="autumn"]::after{content:"🍂"}
+.install-prompt[data-season="winter"]{border-color:#83b7d4;background:linear-gradient(145deg,#fbfdff,#dcecf5)}.install-prompt[data-season="winter"]::after{content:"❄";color:#4b91b6}
+.install-prompt[data-season="spring"]{border-color:#9fc77d;background:linear-gradient(145deg,#fffefa,#e8f3dc)}.install-prompt[data-season="spring"]::after{content:"✿";color:#7ea84f}
+.install-prompt .install-prompt-icon{box-shadow:0 5px 14px #273d3022;animation:install-icon-glow 2.8s ease-in-out infinite}
+@keyframes install-card-in{from{opacity:0;transform:translate(-50%,-46%) scale(.94)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes install-season-float{50%{transform:translateY(-5px) rotate(10deg)}}
+@keyframes install-icon-glow{50%{box-shadow:0 0 22px #d7e08d99}}
+@media(prefers-reduced-motion:reduce){.install-prompt,.install-prompt::after,.install-prompt .install-prompt-icon{animation:none}}
 .food-card.out-of-stock{position:relative;opacity:.78}
 .stock-badge{display:inline-flex;align-items:center;margin:0 0 8px;padding:4px 8px;border-radius:20px;background:#f8e8e2;color:#9a3d2a;font:800 9px var(--sans);letter-spacing:.5px;text-transform:uppercase}
 .food-card.out-of-stock .food-more{background:#eeeae2;color:#777064}

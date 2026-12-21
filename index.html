@@ -25,6 +25,7 @@
   <link rel="preconnect" href="https://images.unsplash.com">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="settings.css">
+  <style>.special-feature{width:100%;display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 14px;border:1px solid #ead7b7;border-radius:14px;background:linear-gradient(110deg,#fff8e8,#f3e4c8);color:#39231d;text-align:left;cursor:pointer;box-shadow:0 5px 16px #39231d12}.special-feature[hidden]{display:none}.special-feature img{width:58px;height:58px;flex:0 0 58px;border-radius:10px;object-fit:cover}.special-feature span{min-width:0;display:grid;gap:3px}.special-feature small{color:#a83220;font-size:9px;font-weight:800;letter-spacing:.12em}.special-feature strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 16px Georgia,serif}.special-feature b{font-size:13px}.special-feature i{margin-left:auto;color:#a83220;font-size:20px;font-style:normal}</style>
   <style>.numeric-keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 6px}.numeric-keypad button{min-height:46px;border:1px solid #e1e4ef;border-radius:9px;background:#f8f8fb;color:#20243b;font:600 17px Arial,sans-serif;cursor:pointer;touch-action:manipulation}.numeric-keypad button:hover,.numeric-keypad button:focus-visible{border-color:#aab7d1;background:#eef1f8;outline:2px solid #657fb833}.numeric-keypad button:active{transform:scale(.97)}@media(max-width:600px){.numeric-keypad{gap:9px;margin:14px 0 8px}.numeric-keypad button{min-height:50px;font-size:19px}}</style>
   <script src="app.js" defer></script>
   <script>document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('input[type="password"][inputmode="none"]').forEach(input=>input.setAttribute('virtualkeyboardpolicy','manual')));</script>
@@ -54,8 +55,12 @@
         <span class="open-badge" id="openBadge"><i></i> Horário não informado</span>
       </div>
       <p class="menu-tip">Toque em uma opção para conhecer os detalhes e adicionar ao seu pedido.</p>
+      <button class="special-feature" id="specialFeature" type="button" hidden aria-label="Ver Especial do dia mais recente"></button>
+      <div class="catalog-action-row">
+        <button id="installAppSide" class="install-side-button" type="button"><span aria-hidden="true">↓</span> Instalar como aplicativo</button>
+        <button class="share-launch" id="shareLaunch" type="button">↗ Compartilhar vitrine</button>
+      </div>
       <button class="cart-launch" id="cartLaunch" type="button" aria-label="Abrir pedido">🛒 Meu pedido <span id="cartCount">0</span></button>
-      <button class="share-launch" id="shareLaunch" type="button">↗ Compartilhar vitrine</button>
       <div class="search-box"><span aria-hidden="true">⌕</span><input id="dishSearch" type="search" placeholder="Buscar produto ou serviço..." autocomplete="off" aria-label="Buscar produtos e serviços"><button id="voiceSearch" class="voice-search" type="button" aria-label="Buscar por voz" title="Buscar por voz"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"></path></svg></button></div>
       <p id="voiceStatus" class="voice-status" aria-live="polite" hidden></p>
       <div class="categories" id="categories" aria-label="Categorias"></div>

@@ -136,7 +136,16 @@
   applyInstallAppName();
   const installHelpDialog = $('#installHelpDialog');
   const isInstalledApp = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-  if (!isInstalledApp && !hideInstallPrompt) installPrompt.hidden = false;
+  const installAppSide=$('#installAppSide');
+  installAppSide.hidden=isInstalledApp;
+  function installSeasonForBrazilMonth(month=new Date().getMonth()+1){
+    if(month===12||month<=2)return'summer';
+    if(month<=5)return'autumn';
+    if(month<=8)return'winter';
+    return'spring';
+  }
+  installPrompt.dataset.season=installSeasonForBrazilMonth();
+  installPrompt.hidden = true;
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
     pendingInstallPrompt = event;
@@ -144,9 +153,10 @@
   window.addEventListener('appinstalled', () => {
     pendingInstallPrompt = null;
     installPrompt.hidden = true;
+    installAppSide.hidden = true;
     toast('Aplicativo instalado com sucesso!');
   });
-  $('#installApp').addEventListener('click', async () => {
+  async function openInstallAction(){
     if (pendingInstallPrompt) {
       pendingInstallPrompt.prompt();
       await pendingInstallPrompt.userChoice;
@@ -158,6 +168,11 @@
       ? 'No Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.'
       : 'Abra o menu do navegador e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”.';
     installHelpDialog.showModal();
+  }
+  $('#installApp').addEventListener('click',openInstallAction);
+  installAppSide.addEventListener('click',()=>{
+    installPrompt.dataset.season=installSeasonForBrazilMonth();
+    installPrompt.hidden=false;
   });
   $('#dismissInstall').addEventListener('click', () => {
     installPrompt.hidden = true;
@@ -301,7 +316,7 @@
       else if (!catalogPending && dishRevision===startingDishRevision && Array.isArray(data.dishes)) { dishes = data.dishes; await writeCatalog(dishes); changed = true; }
       if (catalogPending && !remoteResetAt && data.imageStorage==='drive-v1') queueCatalogSync(structuredClone(dishes),dishRevision);
       if (data.initialized !== false && data.business && typeof data.business === 'object' && !Array.isArray(data.business)) { const {resetAt,...remoteBusiness}=data.business; business = { ...business, ...remoteBusiness, resetAt:resetAt||0 }; if(Array.isArray(business.categories)){customCategories=business.categories;localStorage.setItem('saborNordesteCategoriesV2',JSON.stringify(customCategories));} if(business.categorySchedules&&typeof business.categorySchedules==='object'){categorySchedules=business.categorySchedules;localStorage.setItem('saborNordesteCategorySchedules',JSON.stringify(categorySchedules));} if(typeof business.hideInstallPrompt==='boolean'){hideInstallPrompt=business.hideInstallPrompt;localStorage.setItem('assisHideInstallPrompt',JSON.stringify(hideInstallPrompt));} if(resetAt&&!business.heroImage&&!business.visualSettings?.backgroundImage){visualSettings={...visualSettings,backgroundImage:""};localStorage.setItem("assisVisualSettings",JSON.stringify(visualSettings));} localStorage.setItem('saborNordesteBusiness', JSON.stringify(business)); if (business.visualSettings && typeof business.visualSettings === 'object') { visualSettings = { ...visualSettings, ...business.visualSettings }; localStorage.setItem('assisVisualSettings', JSON.stringify(visualSettings)); } if (typeof business.installAppName === 'string' && business.installAppName.trim()) { installAppName = business.installAppName.trim(); localStorage.setItem('assisInstallAppName', JSON.stringify(installAppName)); applyInstallAppName(); } changed = true; }
-      if (changed) { customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));}); renderCategoryManager(); updateCategoryScheduleFields(); installPrompt.hidden=hideInstallPrompt||isInstalledApp; render(); applyVisualSettings(); applyFooterSloganSetting(); applyOgPreview(); }
+      if (changed) { customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));}); renderCategoryManager(); updateCategoryScheduleFields(); installPrompt.hidden=true; render(); applyVisualSettings(); applyFooterSloganSetting(); applyOgPreview(); }
     } catch (error) { console.error('Erro ao carregar dados da planilha:', error); }
   }
   const save = async () => {
@@ -444,7 +459,6 @@
     hero.classList.toggle('has-custom-image',Boolean(business.heroImage));
     updateHeroPhoto(business.heroImage,Number(business.heroPositionX??50),Number(business.heroPosition??50),Number(business.heroZoom??100));
     hero.style.backgroundImage=business.heroImage?'none':business.resetAt?'none':'';
-    hero.style.setProperty('--hero-transparency',String((heroTransparencyPreview??Math.min(100,Math.max(0,Number(business.heroTransparency)||0)))/100));
     $('#businessName').innerHTML=esc(business.name).replace(/\s+/, '<br><em>')+'</em>';
     $('.brand p').textContent=business.tagline;
     const address=$('#businessAddress');
@@ -468,7 +482,11 @@
     if(!categories.includes(category)) category='Todos';
     $('#categories').innerHTML=categories.map(item=>`<button class="category-chip ${item===category?'active':''}" data-category="${esc(item)}">${esc(item)}</button>`).join('');
     const query=searchTerm.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
-    const filtered=dishes.filter(dish=>isDishAvailable(dish,now)&&visibleCategories.some(name=>normalizeCategory(name)===normalizeCategory(dish.category))&&(category==='Todos'||normalizeCategory(dish.category)===normalizeCategory(category))&&(!query||[dish.name,dish.category,dish.description,dish.ingredients].some(value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').includes(query)))).sort(compareDishNames);
+    const filtered=dishes.filter(dish=>isDishAvailable(dish,now)&&visibleCategories.some(name=>normalizeCategory(name)===normalizeCategory(dish.category))&&(category==='Todos'||normalizeCategory(dish.category)===normalizeCategory(category))&&(!query||[dish.name,dish.category,dish.description,dish.ingredients].some(value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').includes(query)))).sort((a,b)=>Number(isSpecialCategory(b.category))-Number(isSpecialCategory(a.category))||compareDishNames(a,b));
+    const latestSpecial=dishes.filter(dish=>isSpecialCategory(dish.category)&&isDishAvailable(dish,now)).sort((a,b)=>dishCreatedAt(b)-dishCreatedAt(a))[0];
+    const specialFeature=$('#specialFeature');
+    specialFeature.hidden=!latestSpecial;
+    if(latestSpecial){specialFeature.innerHTML=`<img ${dishImageAttributes(latestSpecial.image)} alt=""><span><small>ESPECIAL DO DIA · MAIS RECENTE</small><strong>${esc(latestSpecial.name)}</strong><b>${money(latestSpecial.price)}</b></span><i aria-hidden="true">→</i>`;specialFeature.dataset.food=latestSpecial.id;}
     $('#foodGrid').innerHTML=filtered.length?filtered.map(dish=>{
       return `<article class="food-card ${dish.outOfStock?'out-of-stock':''}" tabindex="0" role="button" data-food="${esc(dish.id)}" aria-label="${dish.outOfStock?'Em falta. ':''}Ver ${esc(dish.name)}">
         <img class="food-photo" ${dishImageAttributes(dish.image)} alt="${esc(dish.name)}" loading="lazy">
@@ -479,6 +497,12 @@
       </article>`;
     }).join(''):`<div class="empty-state"><b>${query?'Nenhum resultado encontrado':'Novidades em breve'}</b>${query?'Tente buscar outro produto ou serviço.':'Ainda não há itens nesta categoria.'}</div>`;
   }
+  function dishCreatedAt(dish){
+    const saved=Number(dish.createdAt);
+    if(Number.isFinite(saved)&&saved>0)return saved;
+    const idTime=String(dish.id||'').match(/^dish-(\d{10,})/);
+    return idTime?Number(idTime[1]):0;
+  }
   function updateHeroPhoto(source=business.heroImage,x=Number(business.heroPositionX??50),y=Number(business.heroPosition??50),zoom=Number(business.heroZoom??100)){
     const hero=$('.hero'),photo=$('#heroPhoto');
     const hasImage=Boolean(source);
@@ -487,6 +511,8 @@
     if(hasImage&&photo.getAttribute('src')!==source)photo.src=source;
     photo.style.objectPosition=`${x}% ${y}%`;
     photo.style.transform=`scale(${Math.max(100,Math.min(200,zoom))/100})`;
+    const transparency=Math.min(100,Math.max(0,Number(heroTransparencyPreview??business.heroTransparency)||0));
+    photo.style.opacity=String((100-transparency)/100);
   }
   function scheduleTime(value,isEnd=false){
     if(value instanceof Date)return value.getTime();
@@ -793,6 +819,7 @@
     showDish(id);
   }
   $('#foodGrid').addEventListener('click',event=>{const card=event.target.closest('[data-food]');if(card)activateDish(card.dataset.food);});
+  $('#specialFeature').addEventListener('click',event=>{const feature=event.currentTarget;if(feature.dataset.food)activateDish(feature.dataset.food);});
   $('#foodGrid').addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.matches('[data-food]')){event.preventDefault();activateDish(event.target.dataset.food);}});
   $('#dishCategory').addEventListener('change',updateAffiliateField);
   $('#ownerButton').addEventListener('click',()=>{$('#loginError').textContent='';$('#ownerPassword').value='';$('#loginDialog').showModal();setTimeout(()=>$('#ownerPassword').focus(),50);});
@@ -830,7 +857,7 @@
   $('#heroTransparency').addEventListener('input',event=>{
     $('#heroTransparencyValue').textContent=`${event.target.value}%`;
     heroTransparencyPreview=Number(event.target.value);
-    $('.hero').style.setProperty('--hero-transparency',String(Number(event.target.value)/100));
+    updateHeroPhoto(heroImageDraft||business.heroImage,Number($('#heroPositionX').value),Number($('#heroPosition').value),Number($('#heroZoom').value));
   });
   const mapsLabel=document.createElement('label');mapsLabel.innerHTML='Link da localização no Google Maps<input id="editMapsUrl" type="url" maxlength="500" inputmode="url" autocomplete="url" placeholder="https://maps.google.com/..." pattern="https://.*"><small>Cole o link de compartilhamento do Google Maps. Ele aparecerá no rodapé da página inicial.</small>';
   $('#identityForm').querySelector('.primary-button').before(mapsLabel);
@@ -909,7 +936,7 @@
     heroTransparencyPreview=null;
     $('#heroTransparency').value=String(value);
     $('#heroTransparencyValue').textContent=`${value}%`;
-    $('.hero').style.setProperty('--hero-transparency',String(value/100));
+    updateHeroPhoto(heroImageDraft||business.heroImage,Number($('#heroPositionX').value),Number($('#heroPosition').value),Number($('#heroZoom').value));
   });
   configViews.hero.append($('#removeHeroImage'));
   configViews.hero.append($('#removeVisualBackground'));
@@ -1080,7 +1107,7 @@
     visualSettings.page=$('#configPageColor').value||visualDefaults.page;
     hideInstallPrompt=$('#configHideInstallPrompt').checked;
     localStorage.setItem('assisHideInstallPrompt',JSON.stringify(hideInstallPrompt));
-    installPrompt.hidden=hideInstallPrompt||isInstalledApp;
+    installPrompt.hidden=true;
     const heroFile=$('#editHeroImage').files[0],backgroundFile=$('#visualBackgroundImage').files[0];
     try{
       if(backgroundFile){if(backgroundFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}visualSettings.backgroundImage=await compactImage(backgroundFile);}

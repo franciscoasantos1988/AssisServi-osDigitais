@@ -713,25 +713,6 @@
     readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
     source.start();
   }
-  function speakWithDeviceVoice(text,token){
-    if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){finishDescriptionSpeech(token);toast('Este navegador não oferece leitura por voz.');return;}
-    const synthesis=window.speechSynthesis;
-    const utterance=new SpeechSynthesisUtterance(text);
-    descriptionUtterance=utterance;
-    utterance.lang='pt-BR';
-    utterance.rate=0.95;
-    utterance.onend=()=>finishDescriptionSpeech(token);
-    utterance.onerror=event=>{if(token!==descriptionSpeechToken)return;finishDescriptionSpeech(token);if(!['canceled','interrupted'].includes(event.error))toast('Não foi possível iniciar a leitura. Confira o volume e tente novamente.');};
-    readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
-    synthesis.cancel();
-    const voices=synthesis.getVoices().filter(item=>/^pt(?:-BR)?$/i.test(item.lang));
-    const preferredVoice=voices.find(item=>/natural|enhanced|neural|online|google|microsoft/i.test(item.name));
-    const brazilianVoice=voices.find(item=>/^pt-BR$/i.test(item.lang));
-    const voice=preferredVoice||brazilianVoice||voices.find(item=>item.default)||voices[0];
-    if(voice)utterance.voice=voice;
-    synthesis.resume();
-    synthesis.speak(utterance);
-  }
   function startDescriptionSpeech(){
     if(descriptionSpeechActive){stopDescriptionSpeech();return;}
     const description=$('#detailDescription').textContent.trim();
@@ -749,9 +730,7 @@
     playGeminiDescription(text,token,descriptionAudioContext).catch(error=>{
       if(token!==descriptionSpeechToken)return;
       if(descriptionAudioContext){const context=descriptionAudioContext;descriptionAudioContext=null;context.close().catch(()=>{});}
-      const detail=String(error&&error.message||'').trim().slice(0,120);
-      toast(detail?`Voz natural indisponível: ${detail}`:'A voz natural está indisponível agora. Vou usar a voz do aparelho.');
-      speakWithDeviceVoice(text,token);
+      finishDescriptionSpeech(token);
     });
   }
   readDescriptionButton.addEventListener('click',startDescriptionSpeech);

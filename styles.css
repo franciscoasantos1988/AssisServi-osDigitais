@@ -85,8 +85,9 @@ footer .maps-link:hover{background:#f1f3e9}
 .install-prompt .install-dismiss{right:10px;top:10px;width:30px;height:30px;background:#f2f0e9;font-size:20px}
 /* Keep the full product photo visible in the detail window. */
 .food-dialog{max-height:90dvh}
-.food-dialog-title{padding:22px 56px 14px 24px}
-.food-dialog-title h2{margin:0}
+.food-dialog-title{padding:22px 56px 20px}
+.food-dialog-title h2{margin:0;text-align:center}
+.food-dialog .detail-gallery{margin-bottom:16px}
 .primary-button.closed-hours,.primary-button.closed-hours:hover{background:#b83b3b;color:#fff;cursor:not-allowed;opacity:1}
 .closed-countdown{font-variant-numeric:tabular-nums;white-space:nowrap}
 .detail-image{height:clamp(180px,42vw,300px);max-height:min(52dvh,420px);object-fit:fill;object-position:center}

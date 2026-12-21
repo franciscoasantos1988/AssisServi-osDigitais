@@ -630,7 +630,8 @@
     readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
     const synthesis=window.speechSynthesis;
     const voices=synthesis.getVoices().filter(item=>/^pt(?:-BR)?$/i.test(item.lang));
-    const preferredVoice=voices.find(item=>/natural|enhanced|neural|online|google|microsoft/i.test(item.name));
+    const masculineVoice=voices.find(item=>/\b(male|masculino|daniel|antonio|antônio|felipe|ricardo|paulo|lucas|bruno|carlos|jorge|joao|joão|henrique|marcos|pedro|rafael|thiago)\b/i.test(item.name));
+    const preferredVoice=masculineVoice||voices.find(item=>/natural|enhanced|neural|online|google|microsoft/i.test(item.name));
     const brazilianVoice=voices.find(item=>/^pt-BR$/i.test(item.lang));
     const voice=preferredVoice||brazilianVoice||voices.find(item=>item.default)||voices[0];
     if(voice)utterance.voice=voice;

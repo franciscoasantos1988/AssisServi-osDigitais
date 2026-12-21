@@ -177,6 +177,7 @@ function catalogSpeechFolder(create) {
 // Execute uma vez no editor para autorizar o acesso ao Drive.
 function authorizeCatalogDrive() {
   const folder = catalogDriveFolder(true);
+  catalogSpeechFolder(true);
   return folder.getId();
 }
 
@@ -484,29 +485,8 @@ function catalogDishSpeechText(dish) {
 }
 
 function pruneSpeechCache(dishes) {
-  const keepWav = {};
-  const keepLegacy = {};
-  (Array.isArray(dishes) ? dishes : []).forEach(dish => {
-    const text = catalogDishSpeechText(dish);
-    if (!text) return;
-    keepWav[persistentSpeechFileName(text, '.wav')] = true;
-    keepLegacy[persistentSpeechFileName(text, '.txt')] = true;
-  });
-  const folders = [
-    { folder: catalogSpeechFolder(false), keep: keepWav },
-    { folder: catalogDriveFolder(false), keep: keepLegacy }
-  ];
-  folders.forEach(entry => {
-    if (!entry.folder) return;
-    const files = entry.folder.getFiles();
-    while (files.hasNext()) {
-      const file = files.next();
-      const name = file.getName();
-      if (name.indexOf('catalogo-voz-') === 0 && /\.(?:wav|txt)$/.test(name) && !entry.keep[name]) {
-        file.setTrashed(true);
-      }
-    }
-  });
+  // Audio is a shared cache used across devices. Keep existing files when
+  // catalog text changes so a catalog sync never removes prepared audio.
 }
 
 function cachedSpeechAudio(text) {

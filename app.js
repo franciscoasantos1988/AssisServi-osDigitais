@@ -625,7 +625,7 @@
   }
   let descriptionUtterance=null;
   async function descriptionAudioCacheKey(text){
-    const value='gemini-3.8-flash-lite-tts|Kore|'+text;
+    const value='gemini-3.8-flash-lite-tts|Kore|'+String(text).replace(/\s+/g,' ').trim();
     if(window.crypto?.subtle){
       const digest=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
       return new URL(`./.catalogo-tts-cache/${Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')}.wav`,location.href).href;
@@ -664,28 +664,38 @@
       source.start();return;
     }
     const requestId=`speech_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,14)}`;
-    await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'synthesizeCatalogSpeech',requestId,text})});
-    let status={status:'pending'};
-    for(let attempt=0;attempt<100;attempt++){
-      if(token!==descriptionSpeechToken)return;
-      const response=await fetch(catalogEndpoint('speechStatus',{requestId}),{cache:'no-store'});
-      if(!response.ok)throw new Error('Não foi possível consultar a leitura.');
-      status=await response.json();
-      if(status.status==='ready'||status.status==='error')break;
-      await new Promise(resolve=>setTimeout(resolve,1200));
+    const cacheDigest=localCacheKey.match(/\/([a-f0-9]{64})\.wav$/i)?.[1];
+    let status={status:'miss'};
+    if(cacheDigest){
+      const lookup=await fetch(catalogEndpoint('speechLookup',{requestId,digest:cacheDigest}),{cache:'no-store'});
+      if(lookup.ok)status=await lookup.json();
+    }
+    if(status.status!=='ready'){
+      if(status.status==='error')throw new Error(status.message||'Não foi possível buscar o áudio salvo.');
+      readDescriptionButton.innerHTML='<span aria-hidden="true">⏳</span> Preparando leitura natural';
+      await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'synthesizeCatalogSpeech',requestId,text})});
+      status={status:'pending'};
+      for(let attempt=0;attempt<100;attempt++){
+        if(token!==descriptionSpeechToken)return;
+        const response=await fetch(catalogEndpoint('speechStatus',{requestId}),{cache:'no-store'});
+        if(!response.ok)throw new Error('Não foi possível consultar a leitura.');
+        status=await response.json();
+        if(status.status==='ready'||status.status==='error')break;
+        await new Promise(resolve=>setTimeout(resolve,1200));
+      }
     }
     if(token!==descriptionSpeechToken)return;
     if(status.status==='error')throw new Error(status.message||'O Gemini não conseguiu gerar o áudio.');
     if(status.status!=='ready'||!Number.isInteger(status.parts)||status.parts<1||status.parts>40)throw new Error('A leitura demorou demais para responder.');
-    let encoded='';
-    for(let part=0;part<status.parts;part++){
-      if(token!==descriptionSpeechToken)return;
+    const parts=await Promise.all(Array.from({length:status.parts},async(_,part)=>{
       const response=await fetch(catalogEndpoint('speechChunk',{requestId,part}),{cache:'no-store'});
       if(!response.ok)throw new Error('Não foi possível carregar o áudio.');
       const result=await response.json();
       if(result.status!=='ready'||typeof result.data!=='string')throw new Error('O áudio expirou. Toque para tentar novamente.');
-      encoded+=result.data;
-    }
+      return result.data;
+    }));
+    if(token!==descriptionSpeechToken)return;
+    const encoded=parts.join('');
     if(token!==descriptionSpeechToken)return;
     const binary=atob(encoded);const bytes=new Uint8Array(binary.length);
     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
@@ -732,7 +742,7 @@
       descriptionAudioContext=new AudioContextClass();
       descriptionAudioContext.resume().catch(()=>{});
     }catch(error){descriptionSpeechActive=false;toast('Não foi possível iniciar o áudio neste navegador.');return;}
-    readDescriptionButton.innerHTML='<span aria-hidden="true">⏳</span> Preparando leitura natural';
+    readDescriptionButton.innerHTML='<span aria-hidden="true">🔎</span> Buscando áudio salvo';
     playGeminiDescription(text,token,descriptionAudioContext).catch(error=>{
       if(token!==descriptionSpeechToken)return;
       if(descriptionAudioContext){const context=descriptionAudioContext;descriptionAudioContext=null;context.close().catch(()=>{});}

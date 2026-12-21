@@ -612,6 +612,23 @@ function synthesizeCatalogSpeech(payload) {
 
 function doGet(e) {
   const params = (e && e.parameter) || {};
+  if (params.action === 'speechLookup') {
+    const requestId = String(params.requestId || '');
+    const digest = String(params.digest || '').toLowerCase();
+    if (!validSpeechRequestId(requestId) || !/^[a-f0-9]{64}$/.test(digest)) return jsonOutput({ status: 'invalid' });
+    try {
+      const folder = catalogSpeechFolder(false);
+      if (!folder) return jsonOutput({ status: 'miss' });
+      const files = folder.getFilesByName('catalogo-voz-' + digest + '.wav');
+      if (!files.hasNext()) return jsonOutput({ status: 'miss' });
+      const encoded = Utilities.base64Encode(files.next().getBlob().getBytes());
+      publishSpeechChunks(requestId, encoded, 'audio/wav', true);
+      const status = CacheService.getScriptCache().get(speechCacheKey(requestId, 'status'));
+      return jsonOutput(status ? JSON.parse(status) : { status: 'miss' });
+    } catch (error) {
+      return jsonOutput({ status: 'error', message: 'Nao foi possivel buscar o audio salvo no Drive.' });
+    }
+  }
   if (params.action === 'speechStatus') {
     const requestId = String(params.requestId || '');
     if (!validSpeechRequestId(requestId)) return jsonOutput({ status: 'invalid' });

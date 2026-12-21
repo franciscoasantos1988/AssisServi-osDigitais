@@ -1,5 +1,6 @@
 const CHUNK_SIZE = 45000;
 const DRIVE_FOLDER_PROPERTY = 'CATALOG_DRIVE_FOLDER_ID';
+const SPEECH_FOLDER_PROPERTY = 'CATALOG_SPEECH_FOLDER_ID';
 const WHATSAPP_COVER_PROPERTY = 'WHATSAPP_COVER_FILE_ID';
 
 function githubCoverConfigured() {
@@ -160,6 +161,16 @@ function catalogDriveFolder(create) {
   if (!create) return null;
   const folder = DriveApp.createFolder('Fotos do catalogo');
   properties.setProperty(DRIVE_FOLDER_PROPERTY, folder.getId());
+  return folder;
+}
+
+function catalogSpeechFolder(create) {
+  const properties = PropertiesService.getScriptProperties();
+  const id = properties.getProperty(SPEECH_FOLDER_PROPERTY);
+  if (id) return DriveApp.getFolderById(id);
+  if (!create) return null;
+  const folder = DriveApp.createFolder('Audios do catalogo');
+  properties.setProperty(SPEECH_FOLDER_PROPERTY, folder.getId());
   return folder;
 }
 
@@ -391,11 +402,17 @@ function resetCatalogSystem(payload) {
     const files = folder.getFiles();
     while (files.hasNext()) files.next().setTrashed(true);
   }
+  const speechFolder = catalogSpeechFolder(false);
+  if (speechFolder) {
+    const files = speechFolder.getFiles();
+    while (files.hasNext()) files.next().setTrashed(true);
+  }
   writeChunkedData(getOrCreateSheet(SpreadsheetApp.getActiveSpreadsheet(), 'Pratos'), '[]');
   const resetAt = Date.now();
   writeChunkedData(getOrCreateSheet(SpreadsheetApp.getActiveSpreadsheet(), 'Configuracoes'), JSON.stringify({ resetAt: resetAt }));
   props.setProperty('DRIVE_ACCOUNT_REGISTRY', JSON.stringify({ accounts: [], preferred: '', primaryEnabled: false }));
   props.deleteProperty(DRIVE_FOLDER_PROPERTY);
+  props.deleteProperty(SPEECH_FOLDER_PROPERTY);
   [WHATSAPP_COVER_PROPERTY, 'DRIVE_MANAGER_KEY', 'GITHUB_REPOSITORY', 'GITHUB_TOKEN', 'GITHUB_BRANCH', 'GITHUB_PAGES_URL', 'GITHUB_COVER_APPROVED_DIGEST', 'GITHUB_COVER_VERSION', 'GITHUB_COVER_STATUS']
     .forEach(key => props.deleteProperty(key));
   ScriptApp.getProjectTriggers().forEach(trigger => {
@@ -453,6 +470,77 @@ function speechCacheKey(requestId, suffix) {
   return 'gemini-tts:' + requestId + ':' + suffix;
 }
 
+function persistentSpeechFileName(text, extension) {
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,
+    GEMINI_TTS_MODEL + '|' + GEMINI_TTS_VOICE + '|' + text, Utilities.Charset.UTF_8)
+    .map(byte => ('0' + (byte & 255).toString(16)).slice(-2)).join('');
+  return 'catalogo-voz-' + digest + (extension || '.wav');
+}
+
+function catalogDishSpeechText(dish) {
+  const description = String(dish && dish.description || '').trim();
+  const specifications = String(dish && dish.ingredients || '').trim();
+  return [description && 'Descrição: ' + description,
+    specifications && 'Especificações: ' + specifications]
+    .filter(Boolean).join('. ').replace(/\s+/g, ' ').trim();
+}
+
+function pruneSpeechCache(dishes) {
+  const keepWav = {};
+  const keepLegacy = {};
+  (Array.isArray(dishes) ? dishes : []).forEach(dish => {
+    const text = catalogDishSpeechText(dish);
+    if (!text) return;
+    keepWav[persistentSpeechFileName(text, '.wav')] = true;
+    keepLegacy[persistentSpeechFileName(text, '.txt')] = true;
+  });
+  const folders = [
+    { folder: catalogSpeechFolder(false), keep: keepWav },
+    { folder: catalogDriveFolder(false), keep: keepLegacy }
+  ];
+  folders.forEach(entry => {
+    if (!entry.folder) return;
+    const files = entry.folder.getFiles();
+    while (files.hasNext()) {
+      const file = files.next();
+      const name = file.getName();
+      if (name.indexOf('catalogo-voz-') === 0 && /\.(?:wav|txt)$/.test(name) && !entry.keep[name]) {
+        file.setTrashed(true);
+      }
+    }
+  });
+}
+
+function cachedSpeechAudio(text) {
+  const folder = catalogSpeechFolder(true);
+  const wavFiles = folder.getFilesByName(persistentSpeechFileName(text, '.wav'));
+  if (wavFiles.hasNext()) return Utilities.base64Encode(wavFiles.next().getBlob().getBytes());
+  // Migra automaticamente audios salvos pela versao anterior como texto Base64.
+  const oldFiles = catalogDriveFolder(false);
+  if (!oldFiles) return null;
+  const legacyFiles = oldFiles.getFilesByName(persistentSpeechFileName(text, '.txt'));
+  if (!legacyFiles.hasNext()) return null;
+  const oldFile = legacyFiles.next();
+  const encoded = oldFile.getBlob().getDataAsString('UTF-8').trim();
+  const bytes = Utilities.base64Decode(encoded);
+  folder.createFile(Utilities.newBlob(bytes, 'audio/wav', persistentSpeechFileName(text, '.wav')));
+  oldFile.setTrashed(true);
+  return encoded;
+}
+
+function publishSpeechChunks(requestId, audioData, mimeType, wasCached) {
+  const cache = CacheService.getScriptCache();
+  const parts = [];
+  for (let offset = 0; offset < audioData.length; offset += GEMINI_TTS_CHUNK_SIZE) {
+    const part = audioData.slice(offset, offset + GEMINI_TTS_CHUNK_SIZE);
+    cache.put(speechCacheKey(requestId, String(parts.length)), part, GEMINI_TTS_CACHE_TTL);
+    parts.push(part);
+  }
+  cache.put(speechCacheKey(requestId, 'status'), JSON.stringify({
+    status: 'ready', parts: parts.length, mimeType: mimeType || 'audio/wav', cached: Boolean(wasCached)
+  }), GEMINI_TTS_CACHE_TTL);
+}
+
 function readGeminiAudioData(response) {
   if (response && response.output_audio && response.output_audio.data) {
     return { data: response.output_audio.data, mimeType: response.output_audio.mime_type || 'audio/wav' };
@@ -480,6 +568,11 @@ function synthesizeCatalogSpeech(payload) {
   const statusKey = speechCacheKey(requestId, 'status');
   cache.put(statusKey, JSON.stringify({ status: 'pending' }), GEMINI_TTS_CACHE_TTL);
   try {
+    const savedAudio = cachedSpeechAudio(text);
+    if (savedAudio) {
+      publishSpeechChunks(requestId, savedAudio, 'audio/wav', true);
+      return jsonOutput({ status: 'accepted' });
+    }
     const apiKey = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
     if (!apiKey) throw new Error('Falta cadastrar GEMINI_API_KEY nas Propriedades do script do Apps Script.');
     const requestBody = {
@@ -503,13 +596,13 @@ function synthesizeCatalogSpeech(payload) {
     if (code < 200 || code >= 300) throw new Error('A API Gemini respondeu HTTP ' + code + '. Confira a chave e a cota da API.');
     const audio = readGeminiAudioData(JSON.parse(response.getContentText()));
     if (!audio || !audio.data) throw new Error('O Gemini nao retornou audio para este texto.');
-    const parts = [];
-    for (let offset = 0; offset < audio.data.length; offset += GEMINI_TTS_CHUNK_SIZE) {
-      const part = audio.data.slice(offset, offset + GEMINI_TTS_CHUNK_SIZE);
-      cache.put(speechCacheKey(requestId, String(parts.length)), part, GEMINI_TTS_CACHE_TTL);
-      parts.push(part);
+    const folder = catalogSpeechFolder(true);
+    const filename = persistentSpeechFileName(text, '.wav');
+    const matching = folder.getFilesByName(filename);
+    if (!matching.hasNext()) {
+      folder.createFile(Utilities.newBlob(Utilities.base64Decode(audio.data), audio.mimeType || 'audio/wav', filename));
     }
-    cache.put(statusKey, JSON.stringify({ status: 'ready', parts: parts.length, mimeType: audio.mimeType }), GEMINI_TTS_CACHE_TTL);
+    publishSpeechChunks(requestId, audio.data, audio.mimeType, false);
   } catch (error) {
     const message = String(error && error.message || error).slice(0, 220);
     cache.put(statusKey, JSON.stringify({ status: 'error', message: message }), GEMINI_TTS_CACHE_TTL);
@@ -650,6 +743,8 @@ function doPost(e) {
       if (Number(payload.resetAt) < currentCatalogResetAt(ss)) throw new Error('O catálogo foi zerado. Atualize a página antes de sincronizar.');
       const storedDishes = storeCatalogImages(payload.dishes);
       writeChunkedData(getOrCreateSheet(ss, 'Pratos'), JSON.stringify(storedDishes));
+      try { pruneSpeechCache(storedDishes); }
+      catch (error) { console.error('Nao foi possivel limpar audios antigos do catalogo: ' + error.message); }
       if (catalogRevision) CacheService.getScriptCache().put('catalog:' + catalogRevision, JSON.stringify({ status: 'ok' }), 21600);
     }
 

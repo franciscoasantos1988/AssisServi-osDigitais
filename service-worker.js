@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'sabor-nordeste-pizzaria-v52';
+const CACHE_NAME = 'sabor-nordeste-pizzaria-v53';
 const APP_FILES = ['./', './index.html', './styles.css', './settings.css', './app.js', './manifest.webmanifest', './icon.ico'];
 
 self.addEventListener('install', event => {
@@ -57,7 +57,7 @@ self.addEventListener('notificationclick', event => {
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(names => Promise.all(names.filter(name => name !== CACHE_NAME).map(name => caches.delete(name)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then(names => Promise.all(names.filter(name => name !== CACHE_NAME && name !== 'catalogo-tts-audio-v1').map(name => caches.delete(name)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', event => {

@@ -607,6 +607,7 @@
   let descriptionSpeechActive=false;
   let descriptionAudioContext=null;
   let descriptionAudioSource=null;
+  const descriptionAudioMemoryCache=new Map();
   function stopDescriptionSpeech(){
     descriptionSpeechToken++;
     descriptionSpeechActive=false;
@@ -623,7 +624,45 @@
     readDescriptionButton.innerHTML='<span aria-hidden="true">🔊</span> Ouvir descrição e especificações';
   }
   let descriptionUtterance=null;
+  async function descriptionAudioCacheKey(text){
+    const value='gemini-3.8-flash-lite-tts|Kore|'+text;
+    if(window.crypto?.subtle){
+      const digest=await window.crypto.subtle.digest('SHA-256',new TextEncoder().encode(value));
+      return new URL(`./.catalogo-tts-cache/${Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')}.wav`,location.href).href;
+    }
+    let hash=2166136261;
+    for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    return new URL(`./.catalogo-tts-cache/${(hash>>>0).toString(16)}.wav`,location.href).href;
+  }
+  async function cachedDescriptionAudio(key){
+    if(descriptionAudioMemoryCache.has(key))return descriptionAudioMemoryCache.get(key);
+    if(!('caches' in window))return null;
+    try{
+      const cache=await caches.open('catalogo-tts-audio-v1');
+      const response=await cache.match(key);
+      if(!response)return null;
+      const blob=await response.blob();descriptionAudioMemoryCache.set(key,blob);return blob;
+    }catch(error){return null;}
+  }
+  async function saveDescriptionAudio(key,blob){
+    descriptionAudioMemoryCache.set(key,blob);
+    if(descriptionAudioMemoryCache.size>12)descriptionAudioMemoryCache.delete(descriptionAudioMemoryCache.keys().next().value);
+    if(!('caches' in window))return;
+    try{const cache=await caches.open('catalogo-tts-audio-v1');await cache.put(key,new Response(blob,{headers:{'Content-Type':'audio/wav'}}));}catch(error){/* Cache local indisponivel: a fala continua normalmente. */}
+  }
   async function playGeminiDescription(text,token,context){
+    const localCacheKey=await descriptionAudioCacheKey(text);
+    let audioBlob=await cachedDescriptionAudio(localCacheKey);
+    if(token!==descriptionSpeechToken)return;
+    if(audioBlob){
+      const buffer=await context.decodeAudioData(await audioBlob.arrayBuffer());
+      if(token!==descriptionSpeechToken)return;
+      await context.resume();
+      const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
+      source.onended=()=>finishDescriptionSpeech(token);descriptionAudioSource=source;
+      readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
+      source.start();return;
+    }
     const requestId=`speech_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,14)}`;
     await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'synthesizeCatalogSpeech',requestId,text})});
     let status={status:'pending'};
@@ -650,7 +689,9 @@
     if(token!==descriptionSpeechToken)return;
     const binary=atob(encoded);const bytes=new Uint8Array(binary.length);
     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-    const buffer=await context.decodeAudioData(bytes.buffer);
+    audioBlob=new Blob([bytes],{type:status.mimeType||'audio/wav'});
+    await saveDescriptionAudio(localCacheKey,audioBlob);
+    const buffer=await context.decodeAudioData(await audioBlob.arrayBuffer());
     if(token!==descriptionSpeechToken)return;
     await context.resume();
     const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);

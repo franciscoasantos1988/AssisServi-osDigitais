@@ -637,6 +637,31 @@
     window.location.assign(order.href);
   });
   const adminSearchBox=document.createElement('div');
+  const dishPanel=$('#panel-dishes');
+  const dishAdminTabs=document.createElement('div');
+  dishAdminTabs.className='dish-admin-tabs';
+  dishAdminTabs.innerHTML='<button type="button" class="active" data-dish-view="form">Cadastrar produto</button><button type="button" data-dish-view="products">Produtos cadastrados</button>';
+  const dishFormView=document.createElement('div');
+  dishFormView.className='dish-admin-view';
+  const dishProductsView=document.createElement('div');
+  dishProductsView.className='dish-admin-view';
+  dishProductsView.hidden=true;
+  dishFormView.append($('#dishForm'));
+  dishProductsView.append($('#adminList'));
+  dishPanel.replaceChildren(dishAdminTabs,dishFormView,dishProductsView);
+  function setDishAdminView(view){
+    const showProducts=view==='products';
+    dishFormView.hidden=showProducts;
+    dishProductsView.hidden=!showProducts;
+    dishAdminTabs.querySelectorAll('[data-dish-view]').forEach(button=>{
+      const active=button.dataset.dishView===view;
+      button.classList.toggle('active',active);
+      button.setAttribute('aria-selected',String(active));
+    });
+    if(showProducts)renderAdmin();
+  }
+  dishAdminTabs.setAttribute('role','tablist');
+  dishAdminTabs.querySelectorAll('[data-dish-view]').forEach(button=>{button.setAttribute('role','tab');button.setAttribute('aria-selected',String(button.dataset.dishView==='form'));button.addEventListener('click',()=>setDishAdminView(button.dataset.dishView));});
   adminSearchBox.className='admin-search-box';
   adminSearchBox.innerHTML='<h3>Produtos cadastrados</h3><label for="adminDishSearch">Buscar produto</label><input id="adminDishSearch" type="search" placeholder="Nome ou categoria" autocomplete="off"><small id="adminSearchCount" aria-live="polite"></small>';
   $('#adminList').before(adminSearchBox);
@@ -1313,7 +1338,7 @@
   $('#categoryForm').addEventListener('submit',async event=>{event.preventDefault();const input=$('#newCategory');const name=input.value.trim();if(!name)return;if(customCategories.some(item=>item.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){toast('Essa categoria já existe.');return;}customCategories.push(name);localStorage.setItem('saborNordesteCategoriesV2',JSON.stringify(customCategories));business={...business,categories:customCategories};$('#dishCategory').add(new Option(name,name));renderCategoryManager();render();input.value='';if(await syncToSheet({action:'saveBusiness',business}))toast('Categoria salva na planilha!');});
   $('#categoryManager').addEventListener('click',async event=>{const button=event.target.closest('[data-remove-category]');if(!button)return;const name=button.dataset.removeCategory;if(fixedCategories.includes(name)){toast('Essa categoria é fixa.');return;}const password=window.prompt(`Digite a senha da área restrita para remover a categoria “${name}”.`);if(password===null)return;if(password!==ownerPassword){toast('Senha incorreta. A categoria não foi removida.');return;}if(dishes.some(item=>item.category===name)){toast('Mova os produtos desta categoria antes de excluí-la.');return;}customCategories=customCategories.filter(item=>item!==name);localStorage.setItem('saborNordesteCategoriesV2',JSON.stringify(customCategories));business={...business,categories:customCategories};$('#dishCategory').querySelector(`option[value="${CSS.escape(name)}"]`)?.remove();renderCategoryManager();render();if(await syncToSheet({action:'saveBusiness',business}))toast('Categoria removida da planilha.');});
   $('#cancelEdit').addEventListener('click',resetDishForm);
-  $('#adminList').addEventListener('click',async event=>{const stock=event.target.closest('[data-stock]');const edit=event.target.closest('[data-edit]');const remove=event.target.closest('[data-delete]');if(stock){const dish=dishes.find(item=>item.id===stock.dataset.stock);if(!dish)return;const password=window.prompt(`Digite a senha da área restrita para ${dish.outOfStock?'marcar como disponível':'marcar como em falta'} “${dish.name}”.`);if(password===null)return;if(password!==ownerPassword){toast('Senha incorreta. O estoque não foi alterado.');return;}dish.outOfStock=!dish.outOfStock;try{await save();render();renderAdmin();toast(dish.outOfStock?'Produto marcado como em falta.':'Produto marcado como disponível.');}catch(error){dish.outOfStock=!dish.outOfStock;console.error('Não foi possível salvar o estoque:',error);toast('Não foi possível salvar a alteração.');}return;}if(edit)editDish(edit.dataset.edit);if(remove){const dish=dishes.find(item=>item.id===remove.dataset.delete);if(dish&&confirm(`Excluir “${dish.name}” do cardápio?`)){const previousDishes=dishes;dishes=dishes.filter(item=>item.id!==dish.id);try{await save();render();renderAdmin();toast('Produto removido.');}catch(error){dishes=previousDishes;console.error(error);toast('Não foi possível remover o produto.');}}}});
+  $('#adminList').addEventListener('click',async event=>{const stock=event.target.closest('[data-stock]');const edit=event.target.closest('[data-edit]');const remove=event.target.closest('[data-delete]');if(stock){const dish=dishes.find(item=>item.id===stock.dataset.stock);if(!dish)return;const password=window.prompt(`Digite a senha da área restrita para ${dish.outOfStock?'marcar como disponível':'marcar como em falta'} “${dish.name}”.`);if(password===null)return;if(password!==ownerPassword){toast('Senha incorreta. O estoque não foi alterado.');return;}dish.outOfStock=!dish.outOfStock;try{await save();render();renderAdmin();toast(dish.outOfStock?'Produto marcado como em falta.':'Produto marcado como disponível.');}catch(error){dish.outOfStock=!dish.outOfStock;console.error('Não foi possível salvar o estoque:',error);toast('Não foi possível salvar a alteração.');}return;}if(edit){setDishAdminView('form');editDish(edit.dataset.edit);}if(remove){const dish=dishes.find(item=>item.id===remove.dataset.delete);if(dish&&confirm(`Excluir “${dish.name}” do cardápio?`)){const previousDishes=dishes;dishes=dishes.filter(item=>item.id!==dish.id);try{await save();render();renderAdmin();toast('Produto removido.');}catch(error){dishes=previousDishes;console.error(error);toast('Não foi possível remover o produto.');}}}});
   $('#editBusinessName').required = false;
   $('#editTagline').required = false;
   $('#hoursForm').addEventListener('submit',async event=>{event.preventDefault();business.weeklyHours={};document.querySelectorAll('#weeklyHours [data-day]').forEach(row=>{business.weeklyHours[row.dataset.day]={closed:row.querySelector('[data-closed]').checked,openTime:row.querySelector('[data-open]').value,closeTime:row.querySelector('[data-close]').value};});try{localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));renderBusinessHours();toast('Horário salvo!');await syncToSheet({action:'saveBusiness',business});}catch(error){console.error('Não foi possível salvar o horário:',error);toast('Não foi possível salvar o horário.');}});

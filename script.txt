@@ -562,7 +562,7 @@ function synthesizeCatalogSpeech(payload) {
   const requestId = String(payload.requestId || '');
   if (!validSpeechRequestId(requestId)) throw new Error('Pedido de voz invalido.');
   const text = String(payload.text || '').replace(/\s+/g, ' ').trim();
-  if (!text || text.length > 1800) throw new Error('O texto precisa ter entre 1 e 1800 caracteres.');
+  if (!text || text.length > 8000) throw new Error('O texto precisa ter entre 1 e 8000 caracteres.');
 
   const cache = CacheService.getScriptCache();
   const statusKey = speechCacheKey(requestId, 'status');

@@ -686,14 +686,19 @@
     }
     if(token!==descriptionSpeechToken)return;
     if(status.status==='error')throw new Error(status.message||'O Gemini não conseguiu gerar o áudio.');
-    if(status.status!=='ready'||!Number.isInteger(status.parts)||status.parts<1||status.parts>40)throw new Error('A leitura demorou demais para responder.');
-    const parts=await Promise.all(Array.from({length:status.parts},async(_,part)=>{
-      const response=await fetch(catalogEndpoint('speechChunk',{requestId,part}),{cache:'no-store'});
-      if(!response.ok)throw new Error('Não foi possível carregar o áudio.');
-      const result=await response.json();
-      if(result.status!=='ready'||typeof result.data!=='string')throw new Error('O áudio expirou. Toque para tentar novamente.');
-      return result.data;
-    }));
+    if(status.status!=='ready'||!Number.isInteger(status.parts)||status.parts<1||status.parts>256)throw new Error('A leitura demorou demais para responder.');
+    const parts=[];
+    for(let start=0;start<status.parts;start+=16){
+      const batch=await Promise.all(Array.from({length:Math.min(16,status.parts-start)},async(_,offset)=>{
+        const part=start+offset;
+        const response=await fetch(catalogEndpoint('speechChunk',{requestId,part}),{cache:'no-store'});
+        if(!response.ok)throw new Error('Não foi possível carregar o áudio.');
+        const result=await response.json();
+        if(result.status!=='ready'||typeof result.data!=='string')throw new Error('O áudio expirou. Toque para tentar novamente.');
+        return result.data;
+      }));
+      parts.push(...batch);
+    }
     if(token!==descriptionSpeechToken)return;
     const encoded=parts.join('');
     if(token!==descriptionSpeechToken)return;
@@ -746,7 +751,8 @@
     playGeminiDescription(text,token,descriptionAudioContext).catch(error=>{
       if(token!==descriptionSpeechToken)return;
       if(descriptionAudioContext){const context=descriptionAudioContext;descriptionAudioContext=null;context.close().catch(()=>{});}
-      toast('A voz natural está indisponível agora. Vou usar a voz do aparelho.');
+      const detail=String(error&&error.message||'').trim().slice(0,120);
+      toast(detail?`Voz natural indisponível: ${detail}`:'A voz natural está indisponível agora. Vou usar a voz do aparelho.');
       speakWithDeviceVoice(text,token);
     });
   });

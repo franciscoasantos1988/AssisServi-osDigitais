@@ -604,6 +604,26 @@
   $('#detailPrevious').addEventListener('click',()=>{detailImageIndex=(detailImageIndex+detailImages.length-1)%detailImages.length;updateDetailGallery();});$('#detailNext').addEventListener('click',()=>{detailImageIndex=(detailImageIndex+1)%detailImages.length;updateDetailGallery();});
     const readDescriptionButton=$('#readDescription');
   let descriptionUtterance=null;
+  let speechVoicesPromise=null;
+  function getDescriptionVoice(){
+    const synthesis=window.speechSynthesis;
+    const available=synthesis.getVoices();
+    if(available.length)return Promise.resolve(available);
+    if(speechVoicesPromise)return speechVoicesPromise;
+    speechVoicesPromise=new Promise(resolve=>{
+      let settled=false;
+      const finish=()=>{if(settled)return;settled=true;clearTimeout(timer);synthesis.removeEventListener('voiceschanged',finish);resolve(synthesis.getVoices());};
+      const timer=setTimeout(finish,1200);
+      synthesis.addEventListener('voiceschanged',finish,{once:true});
+    }).finally(()=>{speechVoicesPromise=null;});
+    return speechVoicesPromise;
+  }
+  function chooseDescriptionVoice(voices){
+    const brazilian=voices.filter(voice=>/^pt-BR$/i.test(voice.lang));
+    const portuguese=brazilian.length?brazilian:voices.filter(voice=>/^pt(?:-|$)/i.test(voice.lang));
+    const natural=portuguese.find(voice=>/natural|enhanced|neural|online/i.test(voice.name));
+    return natural||portuguese.find(voice=>/google|microsoft/i.test(voice.name))||portuguese.find(voice=>voice.default)||portuguese[0];
+  }
   function finishDescriptionSpeech(utterance){
     if(descriptionUtterance!==utterance)return;
     descriptionUtterance=null;
@@ -624,19 +644,19 @@
     const utterance=new SpeechSynthesisUtterance(text);
     descriptionUtterance=utterance;
     utterance.lang='pt-BR';
-    utterance.rate=0.95;
+    utterance.rate=0.9;
+    utterance.pitch=1;
     utterance.onend=()=>finishDescriptionSpeech(utterance);
     utterance.onerror=()=>finishDescriptionSpeech(utterance);
     readDescriptionButton.innerHTML='<span aria-hidden="true">⏹</span> Parar leitura';
     const synthesis=window.speechSynthesis;
-    const voices=synthesis.getVoices().filter(item=>/^pt(?:-BR)?$/i.test(item.lang));
-    const masculineVoice=voices.find(item=>/\b(male|masculino|daniel|antonio|antônio|felipe|ricardo|paulo|lucas|bruno|carlos|jorge|joao|joão|henrique|marcos|pedro|rafael|thiago)\b/i.test(item.name));
-    const preferredVoice=masculineVoice||voices.find(item=>/natural|enhanced|neural|online|google|microsoft/i.test(item.name));
-    const brazilianVoice=voices.find(item=>/^pt-BR$/i.test(item.lang));
-    const voice=preferredVoice||brazilianVoice||voices.find(item=>item.default)||voices[0];
-    if(voice)utterance.voice=voice;
     synthesis.cancel();
-    synthesis.speak(utterance);
+    getDescriptionVoice().then(voices=>{
+      if(descriptionUtterance!==utterance)return;
+      const voice=chooseDescriptionVoice(voices);
+      if(voice)utterance.voice=voice;
+      synthesis.speak(utterance);
+    });
   }
   readDescriptionButton.addEventListener('click',startDescriptionSpeech);
   $('#foodDialog').addEventListener('close',stopDescriptionSpeech);

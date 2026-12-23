@@ -16,6 +16,28 @@
     {id:'refrigerante',name:'Refrigerante 2 litros',category:'Bebidas',price:12,description:'Bebida gelada para acompanhar sua pizza favorita.',ingredients:'Garrafa de 2 litros. Consulte os sabores disponíveis no atendimento.',image:PHOTO('photo-1544145945-f90425340c7e')},
   ];
   const $ = (selector) => document.querySelector(selector);
+  function replaceRangeWithButtons(input){
+    if(input.dataset.stepperReady)return;
+    input.dataset.stepperReady='true';
+    const step=Number(input.step)||1;
+    const row=document.createElement('div');
+    row.className='range-stepper';
+    const minus=document.createElement('button');
+    minus.type='button';minus.textContent='−';minus.setAttribute('aria-label','Diminuir valor');
+    const value=document.createElement('output');
+    value.className='range-stepper-value';
+    const plus=document.createElement('button');
+    plus.type='button';plus.textContent='+';plus.setAttribute('aria-label','Aumentar valor');
+    row.append(minus,value,plus);
+    input.insertAdjacentElement('beforebegin',row);
+    input.classList.add('range-stepper-input');
+    const update=()=>{value.value=input.value;value.textContent=`${input.value}${input.id==='heroZoom'||input.id==='visualBackgroundOpacity'||input.id==='heroTransparency'?'%':input.id==='heroBorderWidth'?' px':''}`;};
+    const adjust=direction=>{const min=Number(input.min)||0,max=Number(input.max)||100;input.value=String(Math.max(min,Math.min(max,Number(input.value||min)+step*direction)));input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));update();};
+    minus.addEventListener('click',()=>adjust(-1));plus.addEventListener('click',()=>adjust(1));
+    input.addEventListener('input',update);input.addEventListener('change',update);update();
+  }
+  document.querySelectorAll('input[type="range"]').forEach(replaceRangeWithButtons);
+  new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType!==1)return;if(node.matches?.('input[type="range"]'))replaceRangeWithButtons(node);node.querySelectorAll?.('input[type="range"]').forEach(replaceRangeWithButtons);}))).observe(document.body,{childList:true,subtree:true});
   let selectedDishPhotos=[];
   let removedDishPhotoIndexes=new Set();
   $('#chooseGallery').addEventListener('click',()=>$('#dishGalleryInput').click());

@@ -440,6 +440,23 @@ function currentCatalogResetAt(ss) {
 
 function doGet(e) {
   const params = (e && e.parameter) || {};
+  if (params.action === 'shortenUrl') {
+    const longUrl = String(params.url || '').trim();
+    if (longUrl.length > 2048 || !/^https:\/\/[^\s"'<>]+$/i.test(longUrl)) {
+      return jsonOutput({ error: 'Informe um endereço público válido começando com https://.' });
+    }
+    try {
+      const endpoint = 'https://is.gd/create.php?format=simple&url=' + encodeURIComponent(longUrl);
+      const response = UrlFetchApp.fetch(endpoint, { muteHttpExceptions: true, followRedirects: true });
+      const shortUrl = response.getContentText().trim();
+      if (response.getResponseCode() !== 200 || !/^https:\/\/(?:is\.gd|v\.gd)\/[A-Za-z0-9_]+$/i.test(shortUrl)) {
+        return jsonOutput({ error: shortUrl.slice(0, 250) || 'O serviço de encurtamento não conseguiu criar o link.' });
+      }
+      return jsonOutput({ shortUrl: shortUrl });
+    } catch (error) {
+      return jsonOutput({ error: 'Não foi possível acessar o serviço de encurtamento. Tente novamente.' });
+    }
+  }
   if (params.action === 'coverPublicationStatus') {
     return jsonOutput({ configured: githubCoverConfigured(), status: PropertiesService.getScriptProperties().getProperty('GITHUB_COVER_STATUS') || 'Aguardando publicacao.' });
   }

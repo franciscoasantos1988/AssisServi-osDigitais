@@ -1561,8 +1561,11 @@
     group.append(heading,fields);
     return group;
   }
+  const heroPreviewSettingsRow=document.createElement('div');
+  heroPreviewSettingsRow.className='hero-preview-settings-row';
+  heroPreviewSettingsRow.append(heroEditPreview,heroTransparencyControl);
   const heroImageGroup=makeHeroSettingsGroup('Imagem do topo',
-    heroImageLabel,heroPositionLabel,heroTransparencyControl,heroEditPreview,$('#removeHeroImage'));
+    heroImageLabel,heroPositionLabel,heroPreviewSettingsRow,$('#removeHeroImage'));
   const heroSettingsFields=heroImageGroup.querySelector('.hero-settings-fields');
   const heroTextGroup=makeHeroSettingsGroup('Textos do topo',
     heroTextLabel,heroTextBorderLabel,heroBorderWidthLabel,heroTextPositionControls,$('#editBusinessName').closest('label'),$('#editTagline').closest('label'));

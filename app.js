@@ -80,7 +80,22 @@
   });
   localStorage.setItem('saborNordesteCategoriesV2', JSON.stringify(customCategories));
   const defaultBusiness={name:'Sua empresa',tagline:'Conheça nossos produtos e serviços.',address:'',whatsapp:'',openTime:'',closeTime:'',deliveryFee:null,specialHours:[],resetAt:Number(localStorage.getItem('saborNordesteResetAt'))||0};
+  let heroOverlayDraft='';
+  let heroOverlayRemoved=false;
   let business = {...defaultBusiness,...read('saborNordesteBusiness', {})};
+  function renderSocialLinks(){
+    const container=$('#socialLinks');
+    if(!container)return;
+    const platforms=[['instagram','Instagram','◎'],['facebook','Facebook','f'],['youtube','YouTube','▶']];
+    const iconFor={instagram:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle class="social-icon-dot" cx="17.5" cy="6.7" r="1"/></svg>',facebook:'<svg class="social-facebook-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.7 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5H17V3.6c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.2v2.3H8v3.1h2.6v8z"/></svg>',youtube:'<svg viewBox="0 0 24 24" aria-hidden="true"><path class="social-youtube-shape" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z"/></svg>'};
+    const links=platforms.map(([key,label])=>{
+      const raw=String(business.socialLinks?.[key]||'').trim();
+      if(!raw)return '';
+      try{const url=new URL(raw);if(!['http:','https:'].includes(url.protocol))return '';return `<a class="social-link social-${key}" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${label}" title="${label}">${iconFor[key]}</a>`;}catch{return '';}
+    }).join('');
+    container.innerHTML=links;
+    container.hidden=!links;
+  }
   // Keep the saved WhatsApp cover from the catalog settings when one exists.
   const defaultOgImage = document.querySelector('meta[property="og:image"]')?.content || new URL('capa-compartilhamento-v2.jpg', location.href).href;
   const legacyOgControls=document.createElement('div');legacyOgControls.className='og-settings';legacyOgControls.innerHTML='<h3>Capa do link compartilhado</h3><p>Escolha aqui a foto que aparece quando você compartilha a vitrine. Toque em salvar para guardar a imagem.</p><div class="og-preview"><img id="ogImagePreview" alt="Imagem da prévia de divulgação"><span id="ogPreviewEmpty" hidden>Imagem indisponível</span><b id="ogTitlePreview"></b></div><label>Escolher imagem<input id="shareCoverFile" type="file" accept="image/*"></label><button class="primary-button" id="saveShareCover" type="button">Salvar capa</button><p id="shareCoverStatus" role="status" aria-live="polite"></p><details><summary>Trocar o ícone do site</summary><p>Substitua <strong>icon.ico</strong> na raiz do projeto e publique o site.</p></details>';$('#identityForm').append(legacyOgControls);
@@ -296,7 +311,7 @@
       else if (!catalogPending && dishRevision===startingDishRevision && Array.isArray(data.dishes)) { dishes = data.dishes; await writeCatalog(dishes); changed = true; }
       if (catalogPending && !remoteResetAt && data.imageStorage==='drive-v1') queueCatalogSync(structuredClone(dishes),dishRevision);
       if (data.initialized !== false && data.business && typeof data.business === 'object' && !Array.isArray(data.business)) { const {resetAt,...remoteBusiness}=data.business; business = { ...business, ...remoteBusiness, resetAt:resetAt||0 }; if(Array.isArray(business.categories)){customCategories=business.categories;localStorage.setItem('saborNordesteCategoriesV2',JSON.stringify(customCategories));} if(business.categorySchedules&&typeof business.categorySchedules==='object'){categorySchedules=business.categorySchedules;localStorage.setItem('saborNordesteCategorySchedules',JSON.stringify(categorySchedules));}  if(resetAt&&!business.heroImage&&!business.visualSettings?.backgroundImage){visualSettings={...visualSettings,backgroundImage:""};localStorage.setItem("assisVisualSettings",JSON.stringify(visualSettings));} localStorage.setItem('saborNordesteBusiness', JSON.stringify(business)); if (business.visualSettings && typeof business.visualSettings === 'object') { visualSettings = { ...visualSettings, ...business.visualSettings }; localStorage.setItem('assisVisualSettings', JSON.stringify(visualSettings)); } if (typeof business.installAppName === 'string' && business.installAppName.trim()) { installAppName = business.installAppName.trim(); localStorage.setItem('assisInstallAppName', JSON.stringify(installAppName)); applyInstallAppName(); } changed = true; }
-      if (changed) { customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));}); renderCategoryManager(); updateCategoryScheduleFields(); render(); applyVisualSettings(); applyFooterSloganSetting(); applyOgPreview(); }
+      if (changed) { customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));}); renderCategoryManager(); updateCategoryScheduleFields(); render(); renderSocialLinks(); applyVisualSettings(); applyFooterSloganSetting(); applyOgPreview(); }
     } catch (error) { console.error('Erro ao carregar dados da planilha:', error); }
   }
   const save = async () => {
@@ -307,6 +322,7 @@
     queueCatalogSync(snapshot,revision);
   };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  renderSocialLinks();
   function toast(message){
     const element=$('#toast');
     element.textContent=message;
@@ -397,6 +413,19 @@
     }
     return drivePhotoPlaceholder;
   }
+  function prioritizeDishImage(ref){
+    const id=driveImageId(ref);
+    if(!id||driveImageCache.has(id))return;
+    if(driveImagePending.has(id)){
+      const queued=driveImageQueue.indexOf(id);
+      if(queued>0){driveImageQueue.splice(queued,1);driveImageQueue.unshift(id);}
+      return;
+    }
+    if(driveImageFailures.has(id)&&Date.now()-driveImageFailures.get(id)<=30000)return;
+    driveImagePending.add(id);
+    driveImageQueue.unshift(id);
+    pumpDriveImages();
+  }
   function dishImageAttributes(ref){
     const id=driveImageId(ref);
     return 'src="'+esc(dishImageSource(ref,false))+'"'+(id?' data-drive-id="'+id+'"':'');
@@ -432,6 +461,7 @@
   function setDishImage(image,ref){
     const id=driveImageId(ref);
     if(id)image.dataset.driveId=id;else delete image.dataset.driveId;
+    if(id)image.fetchPriority='high';
     image.src=dishImageSource(ref);
   }
   function render(){
@@ -464,10 +494,13 @@
     $('#categories').innerHTML=categories.map(item=>`<button class="category-chip ${item===category?'active':''}" data-category="${esc(item)}">${esc(item)}</button>`).join('');
     const query=searchTerm.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
     const filtered=dishes.filter(dish=>isDishAvailable(dish,now)&&visibleCategories.some(name=>normalizeCategory(name)===normalizeCategory(dish.category))&&(category==='Todos'||normalizeCategory(dish.category)===normalizeCategory(category))&&(!query||[dish.name,dish.category,dish.description,dish.ingredients].some(value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').includes(query)))).sort((a,b)=>Number(isSpecialCategory(b.category))-Number(isSpecialCategory(a.category))||compareDishNames(a,b));
+    const featuredDish=dishes.find(dish=>dish.featured&&isDishAvailable(dish,now));
     const latestSpecial=dishes.filter(dish=>isSpecialCategory(dish.category)&&isDishAvailable(dish,now)).sort((a,b)=>dishCreatedAt(b)-dishCreatedAt(a))[0];
     const specialFeature=$('#specialFeature');
-    specialFeature.hidden=!latestSpecial;
-    if(latestSpecial){specialFeature.innerHTML=`<img ${dishImageAttributes(latestSpecial.image)} alt=""><span><small>ESPECIAL DO DIA · MAIS RECENTE</small><strong>${esc(latestSpecial.name)}</strong><b>${money(latestSpecial.price)}</b></span><i aria-hidden="true">→</i>`;specialFeature.dataset.food=latestSpecial.id;}
+    const bannerDish=featuredDish||latestSpecial;
+    specialFeature.hidden=!bannerDish;
+    specialFeature.setAttribute('aria-label',bannerDish?`Ver ${featuredDish?'produto principal':'Especial do dia'}: ${bannerDish.name}`:'Produto em destaque');
+    if(bannerDish){specialFeature.innerHTML=`<span class="special-feature-mark"><img class="special-feature-icon" src="icon.ico" alt=""></span><span class="special-feature-copy">${featuredDish?'':'<small>ESPECIAL DO DIA · MAIS RECENTE</small>'}<strong>${esc(bannerDish.name)}</strong><b>${money(bannerDish.price)}</b></span><img class="special-feature-photo" ${dishImageAttributes(bannerDish.image)} alt="Foto de ${esc(bannerDish.name)}">`;specialFeature.dataset.food=bannerDish.id;}
     $('#foodGrid').innerHTML=filtered.length?filtered.map(dish=>{
       return `<article class="food-card ${dish.outOfStock?'out-of-stock':''}" tabindex="0" role="button" data-food="${esc(dish.id)}" aria-label="${dish.outOfStock?'Em falta. ':''}Ver ${esc(dish.name)}">
         <img class="food-photo" ${dishImageAttributes(dish.image)} alt="${esc(dish.name)}" loading="lazy">
@@ -492,8 +525,14 @@
     if(hasImage&&photo.getAttribute('src')!==source)photo.src=source;
     photo.style.objectPosition=`${x}% ${y}%`;
     photo.style.transform=`scale(${Math.max(100,Math.min(200,zoom))/100})`;
+    photo.style.objectFit=business.heroFit==='fill'?'fill':'cover';
     const transparency=Math.min(100,Math.max(0,Number(heroTransparencyPreview??business.heroTransparency)||0));
     photo.style.opacity=String((100-transparency)/100);
+    const background=$('#heroBackgroundPhoto');
+    const backgroundSource=business.heroBackgroundImage||'';
+    background.hidden=!backgroundSource;
+    if(backgroundSource&&background.getAttribute('src')!==backgroundSource)background.src=backgroundSource;
+    background.style.opacity=String((100-Math.min(100,Math.max(0,Number(business.heroBackgroundOpacity)||0)))/100);
   }
   function scheduleTime(value,isEnd=false){
     if(value instanceof Date)return value.getTime();
@@ -666,10 +705,12 @@
     stopDescriptionSpeech();
     detailImages=dishImages(dish);
     detailImageIndex=0;
+    prioritizeDishImage(detailImages[0]);
     $('#detailImage').alt=dish.name;
     updateDetailGallery();
     $('#detailCategory').textContent=dish.category.toUpperCase();
     $('#detailName').textContent=dish.name;
+
     $('#detailDescription').textContent=dish.description||'';
     readDescriptionButton.hidden=!(dish.description?.trim()||dish.ingredients?.trim());
     $('#detailIngredients').textContent=dish.ingredients;
@@ -699,7 +740,6 @@
         order.textContent='';
       }
       $('#foodDialog').showModal();
-      if(!readDescriptionButton.hidden)startDescriptionSpeech();
       return;
     }
     const phone=String(business.whatsapp||'').replace(/\D/g,'');
@@ -718,7 +758,6 @@
     }
     renderBusinessHours();
     $('#foodDialog').showModal();
-    if(!readDescriptionButton.hidden)startDescriptionSpeech();
   }
   $('#whatsappOrder').addEventListener('click',event=>{
     const order=event.currentTarget;
@@ -844,7 +883,7 @@
   function setSplitDateTime(prefix,value){const [date='',time='']=String(value||'').split('T');$(`#${prefix}Date`).value=date;$(`#${prefix}Time`).value=time.slice(0,5);}
   function getSplitDateTime(prefix){const date=$(`#${prefix}Date`).value;const time=$(`#${prefix}Time`).value;return date&&time?`${date}T${time}`:'';}
   function updateAffiliateField(){const active=isAffiliateCategory($('#dishCategory').value);$('#affiliateUrlField').hidden=!active;$('#dishAffiliateUrl').required=active;$('#dishAffiliateUrl').disabled=!active;const special=$('#dishCategory').value==='Especial do dia';$('#dishIngredients').required=!special;$('#dishSpecialSchedule').hidden=!special;['dishSpecialStartDate','dishSpecialStartTime','dishSpecialEndDate','dishSpecialEndTime'].forEach(id=>{ $(`#${id}`).required=false;$(`#${id}`).disabled=!special; });if(special){const dish=dishes.find(item=>item.id===$('#dishId').value);const schedule=dish?.specialSchedule||categorySchedules['Especial do dia']||{};setSplitDateTime('dishSpecialStart',schedule.start);setSplitDateTime('dishSpecialEnd',schedule.end);}else{setSplitDateTime('dishSpecialStart','');setSplitDateTime('dishSpecialEnd','');}}
-  function editDish(id){const dish=dishes.find(item=>item.id===id);if(!dish)return;selectedDishPhotos=[];removedDishPhotoIndexes=new Set();$('#dishGalleryInput').value='';$('#dishCameraInput').value='';if(![...$('#dishCategory').options].some(option=>option.value===dish.category))$('#dishCategory').add(new Option(dish.category,dish.category));$('#dishId').value=id;$('#dishName').value=dish.name;$('#dishPrice').value=dish.price;$('#dishCategory').value=dish.category;$('#dishAffiliateUrl').value=dish.affiliateUrl||'';updateAffiliateField();$('#dishDescription').value=dish.description||'';$('#dishIngredients').value=dish.ingredients;renderDishPhotoPreview();$('#saveDish').innerHTML='Salvar alterações <span>✓</span>';$('#cancelEdit').hidden=false;$('#dishName').focus();}
+  function editDish(id){const dish=dishes.find(item=>item.id===id);if(!dish)return;selectedDishPhotos=[];removedDishPhotoIndexes=new Set();$('#dishGalleryInput').value='';$('#dishCameraInput').value='';if(![...$('#dishCategory').options].some(option=>option.value===dish.category))$('#dishCategory').add(new Option(dish.category,dish.category));$('#dishId').value=id;$('#dishName').value=dish.name;$('#dishPrice').value=dish.price;$('#dishCategory').value=dish.category;$('#dishFeatured').checked=Boolean(dish.featured);$('#dishAffiliateUrl').value=dish.affiliateUrl||'';updateAffiliateField();$('#dishDescription').value=dish.description||'';$('#dishIngredients').value=dish.ingredients;renderDishPhotoPreview();$('#saveDish').innerHTML='Salvar alterações <span>✓</span>';$('#cancelEdit').hidden=false;$('#dishName').focus();}
   function renderDishPhotoPreview(){const holder=$('#dishPhotoPreview');holder.replaceChildren();const existing=dishes.find(dish=>dish.id===$('#dishId').value);const current=existing?dishImages(existing):[];const photos=[...current.map((src,index)=>({src,kind:'existing',index})),...selectedDishPhotos.map((file,index)=>({src:URL.createObjectURL(file),kind:'new',index}))];if(!photos.length)return;const title=document.createElement('small');title.textContent=`${photos.length} de 5 fotos`;holder.append(title);for(const photo of photos){if(photo.kind==='existing'&&removedDishPhotoIndexes.has(photo.index))continue;const item=document.createElement('span');item.className='dish-photo-item';const img=document.createElement('img');if(photo.kind==='new'){img.onload=img.onerror=()=>URL.revokeObjectURL(photo.src);}setDishImage(img,photo.src);img.alt='Prévia da foto do produto';const remove=document.createElement('button');remove.type='button';remove.className='dish-photo-remove';remove.dataset.removePhoto=photo.kind;remove.dataset.photoIndex=photo.index;remove.setAttribute('aria-label','Remover esta foto');remove.title='Remover esta foto';remove.textContent='×';item.append(img,remove);holder.append(item);}}
   $('#dishPhotoPreview').addEventListener('click',event=>{const button=event.target.closest('[data-remove-photo]');if(!button)return;const index=Number(button.dataset.photoIndex);if(button.dataset.removePhoto==='existing')removedDishPhotoIndexes.add(index);else selectedDishPhotos.splice(index,1);renderDishPhotoPreview();});
   function addDishPhotoFiles(input){const files=[...input.files];input.value='';if(!files.length)return;const existing=dishes.find(dish=>dish.id===$('#dishId').value);const current=existing?dishImages(existing):[];const remaining=current.filter((_,index)=>!removedDishPhotoIndexes.has(index)).length;if(files.length+selectedDishPhotos.length+remaining>5){toast(`Este produto aceita até 5 fotos. Você ainda pode adicionar ${Math.max(0,5-remaining-selectedDishPhotos.length)} foto(s).`);return;}selectedDishPhotos.push(...files);renderDishPhotoPreview();}
@@ -934,29 +973,103 @@
   function renderSpecialHours(){const items=business.specialHours||[];$('#specialHoursList').innerHTML=items.length?items.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(item=>`<div class="special-hour-row"><span><b>${new Date(`${item.date}T12:00:00`).toLocaleDateString('pt-BR')}</b><small>${item.closed?'Fechado':`${item.openTime} às ${item.closeTime}`}</small></span><button type="button" data-remove-special="${esc(item.date)}" aria-label="Remover horário especial">Remover</button></div>`).join(''):'<p class="special-hours-empty">Nenhuma data especial cadastrada.</p>';}
   $('#addSpecialHours').addEventListener('click',async()=>{const date=$('#specialDate').value;const openTime=$('#specialOpen').value;const closeTime=$('#specialClose').value;if(!date){toast('Escolha a data especial.');return;}if(!openTime||!closeTime){toast('Informe os horários de abertura e fechamento.');return;}business.specialHours=business.specialHours||[];business.specialHours=business.specialHours.filter(item=>item.date!==date);business.specialHours.push({date,openTime,closeTime,closed:false});$('#specialDate').value='';$('#specialOpen').value='';$('#specialClose').value='';renderSpecialHours();localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));if(await syncToSheet({action:'saveBusiness',business}))toast('Data especial salva!');});
   $('#specialHoursList').addEventListener('click',async event=>{const button=event.target.closest('[data-remove-special]');if(!button)return;business.specialHours=(business.specialHours||[]).filter(item=>item.date!==button.dataset.removeSpecial);renderSpecialHours();localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));if(await syncToSheet({action:'saveBusiness',business}))toast('Data especial removida.');});
-  const heroPositionControl=document.createElement('label');heroPositionControl.className='hero-position-control wide';heroPositionControl.innerHTML='Ajustar a foto dentro do quadro do topo<div class="hero-crop-control"><span>Esquerda / direita</span><input id="heroPositionX" type="range" min="0" max="100" value="50"><span>Para cima / baixo</span><input id="heroPosition" type="range" min="0" max="100" value="50"><span>Aproximar / afastar</span><input id="heroZoom" type="range" min="100" max="200" value="100"><small id="heroPositionValue">Centralizada · zoom 100%</small><small>Arraste os controles e confira o enquadramento no topo da vitrine.</small></div>';
+  const heroPositionControl=document.createElement('div');heroPositionControl.className='hero-position-control wide';heroPositionControl.innerHTML='Mover imagem principal<div class="hero-crop-control"><input id="heroPositionX" type="hidden" value="50"><input id="heroPosition" type="hidden" value="50"><div class="hero-image-adjust-row"><button type="button" class="hero-auto-fit" data-hero-fit aria-label="Ajustar imagem automaticamente ao topo" title="Ajustar automaticamente ao tamanho do topo">Ajustar<br>automático</button><button type="button" class="hero-auto-fit" data-hero-stretch aria-label="Esticar imagem para preencher o topo" title="Esticar imagem até preencher o topo">Esticar<br>imagem</button><div class="hero-zoom-buttons" role="group" aria-label="Ajustar tamanho da imagem"><button type="button" data-hero-zoom="-10" aria-label="Diminuir imagem">−</button><button type="button" data-hero-zoom="10" aria-label="Aumentar imagem">+</button></div></div><label class="hero-zoom-control">Aproximar / afastar<input id="heroZoom" type="range" min="100" max="200" value="100"></label><small id="heroPositionValue">Centro · zoom 100%</small></div>';
   $('#editHeroImage').closest('label').after(heroPositionControl);
   let heroImageDraft='';
+  let heroBackgroundDraft='';
+  let heroImageEditPending=false;
+  const heroEditPreview=document.createElement('div');
+  heroEditPreview.className='hero-edit-preview wide';
+  heroEditPreview.innerHTML='<div class="hero-edit-preview-frame" role="button" tabindex="0" aria-label="Toque duas vezes para escolher uma imagem"><img id="heroEditPreviewImage" alt="Prévia da imagem do topo" hidden><span id="heroEditPreviewEmpty">Escolha uma imagem para ver a prévia</span><div class="hero-edit-preview-copy"><strong id="heroEditPreviewName"></strong><span id="heroEditPreviewTagline"></span></div></div><div class="hero-preview-actions"><small>A prévia acompanha os ajustes. Salvar leva de volta ao início da vitrine.</small></div>';
+  function updateHeroEditPreview(){
+    const source=heroImageDraft||business.heroImage||'';
+    const image=$('#heroEditPreviewImage');
+    image.hidden=!source;
+    $('#heroEditPreviewEmpty').hidden=Boolean(source);
+    if(source&&image.getAttribute('src')!==source)image.src=source;
+    image.style.objectPosition=`${Number($('#heroPositionX').value)}% ${Number($('#heroPosition').value)}%`;
+    image.style.transform=`scale(${Math.max(100,Math.min(200,Number($('#heroZoom').value)))/100})`;
+    image.style.objectFit=business.heroFit==='fill'?'fill':'cover';
+    image.style.opacity=String((100-Number($('#heroTransparency').value||0))/100);
+    const previewBackground=$('#heroEditBackgroundImage');
+    const backgroundSource=heroBackgroundDraft||business.heroBackgroundImage||'';
+    previewBackground.hidden=!backgroundSource;
+    if(backgroundSource&&previewBackground.getAttribute('src')!==backgroundSource)previewBackground.src=backgroundSource;
+    previewBackground.style.opacity=String((100-Number($('#heroBackgroundOpacity')?.value||0))/100);
+    const name=$('#editBusinessName').value.trim();
+    const tagline=$('#editTagline').value.trim();
+    const previewName=$('#heroEditPreviewName');
+    const previewTagline=$('#heroEditPreviewTagline');
+    previewName.textContent=name;
+    previewTagline.textContent=tagline;
+    previewName.hidden=!name;
+    previewTagline.hidden=!tagline;
+    const textX=Math.min(100,Math.max(0,Number(visualSettings.heroTextX??visualDefaults.heroTextX)));
+    const textY=Math.min(100,Math.max(0,Number(visualSettings.heroTextY??visualDefaults.heroTextY)));
+    const textColor=visualSettings.heroText||visualDefaults.heroText;
+    const textBorder=visualSettings.heroTextBorder||visualDefaults.heroTextBorder;
+    const borderWidth=Math.min(6,Math.max(0,Number(visualSettings.heroTextBorderWidth??visualDefaults.heroTextBorderWidth)));
+    const copy=heroEditPreview.querySelector('.hero-edit-preview-copy');
+    copy.style.left=`calc(20px + (100% - 40px) * ${textX/100})`;
+    copy.style.top=`calc(20px + (100% - 40px) * ${textY/100})`;
+    copy.style.right='auto';
+    copy.style.bottom='auto';
+    copy.style.transform=`translate(${-textX}%,${-textY}%)`;
+    [previewName,previewTagline].forEach(element=>{
+      element.style.color=textColor;
+      element.style.webkitTextStroke=borderWidth?`${borderWidth}px ${textBorder}`:'0 transparent';
+      element.style.paintOrder='stroke fill';
+    });
+  }
+  const heroPreviewFrame=heroEditPreview.querySelector('.hero-edit-preview-frame');
+  const editBackgroundLayer=document.createElement('img');editBackgroundLayer.id='heroEditBackgroundImage';editBackgroundLayer.className='hero-edit-background';editBackgroundLayer.alt='';editBackgroundLayer.hidden=true;heroPreviewFrame.insertBefore(editBackgroundLayer,heroPreviewFrame.firstChild);
+  const heroPreviewDimensions=document.createElement('small');
+  heroPreviewDimensions.className='hero-preview-dimensions';
+  heroPreviewDimensions.setAttribute('aria-live','polite');
+  heroPreviewFrame.after(heroPreviewDimensions);
+  function updateHeroPreviewDimensions(){
+    const width=Math.round(heroPreviewFrame.clientWidth);
+    const height=Math.round(heroPreviewFrame.clientHeight);
+    if(!width||!height)return;
+    const toCm=value=>(value*2.54/96).toFixed(1).replace('.',',');
+    heroPreviewDimensions.textContent=`Tamanho da prévia do topo: ${width} × ${height} px · aproximadamente ${toCm(width)} × ${toCm(height)} cm`;
+  }
+  new ResizeObserver(updateHeroPreviewDimensions).observe(heroPreviewFrame);
+  updateHeroPreviewDimensions();
+  ['#editBusinessName','#editTagline'].forEach(selector=>$(selector).addEventListener('input',updateHeroEditPreview));
+  heroPreviewFrame.addEventListener('dblclick',()=>$('#editHeroImage').click());
+  heroPreviewFrame.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();$('#editHeroImage').click();}});
+  let heroPreviewTapTimer=0;
+  heroPreviewFrame.addEventListener('pointerup',event=>{if(event.pointerType==='mouse')return;if(heroPreviewTapTimer){clearTimeout(heroPreviewTapTimer);heroPreviewTapTimer=0;$('#editHeroImage').click();}else heroPreviewTapTimer=setTimeout(()=>{heroPreviewTapTimer=0;},360);});
+  heroPositionControl.querySelector('[data-hero-stretch]').addEventListener('click',()=>{business.heroFit='fill';updateHeroEditPreview();heroImageEditPending=true;toast('Imagem esticada para preencher o topo.');});
   $('#editHeroImage').addEventListener('change',async event=>{
     const file=event.target.files[0];
     heroImageDraft='';
     if(!file)return;
     if(file.size>8*1024*1024){event.target.value='';toast('A imagem deve ter até 8 MB.');return;}
+    heroImageEditPending=true;
     try{
       heroImageDraft=await compactImage(file,1600,0.86);
       const hero=$('.hero');
       updateHeroPhoto(heroImageDraft,Number($('#heroPositionX').value),Number($('#heroPosition').value),Number($('#heroZoom').value));
+      updateHeroEditPreview();
       toast('Prévia ajustada no topo. Salve as configurações para guardar a foto.');
-    }catch(error){console.error('Não foi possível ajustar a foto do topo:',error);event.target.value='';toast('Não foi possível abrir essa imagem.');}
+    }catch(error){heroImageEditPending=false;console.error('Não foi possível ajustar a foto do topo:',error);event.target.value='';toast('Não foi possível abrir essa imagem.');}
   });
   const heroTransparencyControl=document.createElement('label');
   heroTransparencyControl.className='hero-position-control wide';
   heroTransparencyControl.innerHTML='Transparência da imagem do topo <span class="position-labels"><span>0%</span><span id="heroTransparencyValue">0%</span><span>100%</span></span><input id="heroTransparency" type="range" min="0" max="100" value="0"><small>Quanto maior o valor, mais transparente fica a imagem.</small>';
   heroPositionControl.after(heroTransparencyControl);
+  const heroBackgroundControl=document.createElement('div');heroBackgroundControl.className='hero-position-control wide';heroBackgroundControl.innerHTML='<label>Imagem de fundo do banner<input id="heroBackgroundImage" type="file" accept="image/*"><small>Escolha uma imagem para aparecer atrás da imagem principal.</small></label><label>Transparência do fundo <span class="position-labels"><span>0%</span><span id="heroBackgroundOpacityValue">0%</span><span>100%</span></span><input id="heroBackgroundOpacity" type="range" min="0" max="100" value="0"></label><button type="button" id="removeHeroBackground" class="text-button">Remover imagem de fundo</button></div>';
+  heroTransparencyControl.after(heroBackgroundControl);
+  $('#heroBackgroundImage').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;if(file.size>8*1024*1024){event.target.value='';toast('A imagem deve ter até 8 MB.');return;}try{heroBackgroundDraft=await compactImage(file,1600,0.86);business.heroBackgroundImage=heroBackgroundDraft;updateHeroPhoto();updateHeroEditPreview();heroImageEditPending=true;toast('Prévia do fundo atualizada. Salve as configurações para guardar a imagem.');}catch(error){console.error('Não foi possível ajustar a imagem de fundo do topo:',error);event.target.value='';toast('Não foi possível abrir essa imagem.');}});
+  $('#heroBackgroundOpacity').addEventListener('input',event=>{business.heroBackgroundOpacity=Number(event.target.value);$('#heroBackgroundOpacityValue').textContent=`${event.target.value}%`;updateHeroPhoto();updateHeroEditPreview();heroImageEditPending=true;});
+  $('#removeHeroBackground').addEventListener('click',()=>{heroBackgroundDraft='';business.heroBackgroundImage='';$('#heroBackgroundImage').value='';updateHeroPhoto();updateHeroEditPreview();heroImageEditPending=true;});
   $('#heroTransparency').addEventListener('input',event=>{
     $('#heroTransparencyValue').textContent=`${event.target.value}%`;
     heroTransparencyPreview=Number(event.target.value);
     updateHeroPhoto(heroImageDraft||business.heroImage,Number($('#heroPositionX').value),Number($('#heroPosition').value),Number($('#heroZoom').value));
+    heroImageEditPending=true;updateHeroEditPreview();
   });
   const mapsLabel=document.createElement('label');mapsLabel.innerHTML='Link da localização no Google Maps<input id="editMapsUrl" type="url" maxlength="500" inputmode="url" autocomplete="url" placeholder="https://maps.google.com/..." pattern="https://.*"><small>Cole o link de compartilhamento do Google Maps. Ele aparecerá no rodapé da página inicial.</small>';
   $('#identityForm').querySelector('.primary-button').before(mapsLabel);
@@ -964,6 +1077,18 @@
     const x=Number($('#heroPositionX').value),y=Number($('#heroPosition').value),zoom=Number($('#heroZoom').value);
     $('#heroPositionValue').textContent=`Horizontal ${x}% · vertical ${y}% · zoom ${zoom}%`;
     updateHeroPhoto(heroImageDraft||business.heroImage,x,y,zoom);
+    heroImageEditPending=true;updateHeroEditPreview();
+  });
+  heroPositionControl.addEventListener('click',event=>{
+    if(event.target.closest('[data-hero-fit]')){ $('#heroPositionX').value='50';$('#heroPosition').value='50';$('#heroZoom').value='100';business.heroFit='cover';$('#heroZoom').dispatchEvent(new Event('input',{bubbles:true}));toast('Imagem ajustada para preencher todo o topo.');return; }
+    const zoomButton=event.target.closest('[data-hero-zoom]');
+    if(zoomButton){const zoom=$('#heroZoom');zoom.value=String(Math.min(200,Math.max(100,Number(zoom.value)+Number(zoomButton.dataset.heroZoom))));zoom.dispatchEvent(new Event('input',{bubbles:true}));return;}
+    const direction=event.target.closest('[data-hero-move]')?.dataset.heroMove;
+    if(!direction)return;
+    const delta={left:[-5,0],right:[5,0],up:[0,-5],down:[0,5]}[direction];
+    $('#heroPositionX').value=String(Math.min(100,Math.max(0,Number($('#heroPositionX').value)+delta[0])));
+    $('#heroPosition').value=String(Math.min(100,Math.max(0,Number($('#heroPosition').value)+delta[1])));
+    $('#heroPositionX').dispatchEvent(new Event('input',{bubbles:true}));
   });
   const visualDefaults={page:'#f4ead8',heroText:'#fffaf0',sectionText:'#39231d',productText:'#39231d',footerText:'#765f50',button:'#a83220',backgroundImage:'',opacity:35,bgX:50,bgY:50,bgSize:100,headingFont:'Georgia',bodyFont:'Arial',productFont:'Georgia',specificationsTitle:'Especificações',menuTitle:'Nossa vitrine',menuTitleHidden:false,menuEyebrow:'PRODUTOS E SERVIÇOS',menuEyebrowHidden:false,heroEyebrowHidden:false,footerSloganHidden:false,cartEnabled:true};
   visualDefaults.heroTextBorder='#172343';
@@ -1009,17 +1134,18 @@
   configPanel.querySelector('.form-grid').append(visualPanel.querySelector('#visualCartEnabled').closest('label'));
   configPanel.querySelector('.form-grid').append($('#identityForm #editMapsUrl').closest('label'));
   const heroImageLabel=$('#editHeroImage').closest('label');
-  const heroPositionLabel=$('#heroPosition').closest('label');
+   const heroPositionLabel=heroPositionControl;
   const visualImageLabel=visualPanel.querySelector('#visualBackgroundImage').closest('label');
   configPanel.querySelector('.form-grid').append(heroImageLabel,heroPositionLabel);
   configPanel.querySelector('.form-actions').before($('#removeHeroImage'));
   configPanel.querySelector('.form-actions').before($('#removeVisualBackground'));
   const configSubnav=document.createElement('div');configSubnav.className='config-subtabs';configSubnav.setAttribute('role','tablist');
-  const configSections=[['brand','Marca'],['hero','Imagem do topo'],['integrations','Integrações'],['storage','Contas Google Drive'],['more','Outras opções']];
+  const configSections=[['brand','Marca'],['hero','Imagem do topo'],['social','Redes sociais'],['integrations','Integrações'],['storage','Contas Google Drive'],['more','Outras opções']];
   configSubnav.innerHTML=configSections.map(([id,title],index)=>`<button type="button" class="config-subtab${index===0?' active':''}" role="tab" aria-selected="${index===0}" data-config-view="${id}">${title}</button>`).join('');
   const configViews=Object.fromEntries(configSections.map(([id],index)=>{const panel=document.createElement('div');panel.className='config-view form-grid';panel.dataset.configViewPanel=id;panel.hidden=index!==0;return[id,panel];}));
   const configBrandView=configViews.brand;const configMoreView=configViews.more;
   const configFormGrid=configPanel.querySelector('.form-grid');
+  configViews.social.innerHTML='<label class="wide">Instagram<input id="configInstagram" type="url" inputmode="url" placeholder="https://instagram.com/seuperfil"></label><label class="wide">Facebook<input id="configFacebook" type="url" inputmode="url" placeholder="https://facebook.com/suapagina"></label><label class="wide">YouTube<input id="configYoutube" type="url" inputmode="url" placeholder="https://youtube.com/@seucanal"></label><small class="wide">Cole o endereço completo de cada perfil. Os ícones aparecem na tela inicial quando houver um link salvo.</small>';
   configFormGrid.before(configSubnav);
   configFormGrid.before(configBrandView,configMoreView);
   const fieldView={configInstallAppName:'integrations',visualCartEnabled:'more',configMenuTitle:'hero',configMenuTitleHidden:'hero',configMenuEyebrow:'hero',configMenuEyebrowHidden:'hero',configSpecificationsTitle:'hero',configPageColor:'brand',configHeroEyebrowHidden:'hero',configFooterSloganHidden:'hero',configFooterAddressEnabled:'more',configFooterPhoneEnabled:'more',editHeroImage:'hero',heroPosition:'hero',editMapsUrl:'integrations'};
@@ -1032,10 +1158,14 @@
   heroPositionLabel.after(heroTransparencyControl);
   $('.admin-tabs [data-tab="config"]').addEventListener('click',()=>{
     const value=Math.min(100,Math.max(0,Number(business.heroTransparency)||0));
+    $('#heroBackgroundOpacity').value=String(Math.min(100,Math.max(0,Number(business.heroBackgroundOpacity)||0)));
+    $('#heroBackgroundOpacityValue').textContent=`${$('#heroBackgroundOpacity').value}%`;
+    heroBackgroundDraft='';$('#heroBackgroundImage').value='';
     heroTransparencyPreview=null;
     $('#heroTransparency').value=String(value);
     $('#heroTransparencyValue').textContent=`${value}%`;
     updateHeroPhoto(heroImageDraft||business.heroImage,Number($('#heroPositionX').value),Number($('#heroPosition').value),Number($('#heroZoom').value));
+    updateHeroEditPreview();
   });
   configViews.hero.append($('#removeHeroImage'));
   configViews.hero.append($('#removeVisualBackground'));
@@ -1153,6 +1283,9 @@
     configPanel.querySelectorAll('[data-config-view-panel]').forEach(panel=>{panel.hidden=panel.dataset.configViewPanel!==button.dataset.configView;});
   });
   function fillConfigForm(){
+    $('#configInstagram').value=business.socialLinks?.instagram||'';
+    $('#configFacebook').value=business.socialLinks?.facebook||'';
+    $('#configYoutube').value=business.socialLinks?.youtube||'';
     if(!$('#configFooterAddressEnabled'))$('#configFooterSloganHidden').closest('label').insertAdjacentHTML('afterend','<label class="wide"><input id="configFooterAddressEnabled" type="checkbox"> Exibir endereço no rodapé</label><label class="wide"><input id="configFooterPhoneEnabled" type="checkbox"> Exibir telefone no rodapé</label>');
     $('#configInstallAppName').value=installAppName;
     
@@ -1168,8 +1301,8 @@
     $('#configPageColor').value=visualSettings.page||visualDefaults.page;
     $('#configPageColor').style.backgroundColor=$('#configPageColor').value;
   }
-  $('#configForm').addEventListener('submit',event=>{const nextAppName=$('#configInstallAppName').value.trim();if(!nextAppName){event.preventDefault();event.stopImmediatePropagation();toast('Informe o nome do aplicativo.');return;}installAppName=nextAppName;localStorage.setItem('assisInstallAppName',JSON.stringify(installAppName));applyInstallAppName();business={...business,installAppName,ogTitle:business.name,mapsUrl:$('#editMapsUrl').value.trim()};localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));applyOgPreview();});
-  $('.admin-tabs [data-tab="config"]').addEventListener('click',()=>{fillConfigForm();$('#editMapsUrl').value=business.mapsUrl||'';$('#editHeroImage').value='';heroImageDraft='';$('#visualBackgroundImage').value='';$('#heroPositionX').value=business.heroPositionX??50;$('#heroPosition').value=business.heroPosition??50;$('#heroZoom').value=business.heroZoom??100;$('#heroPositionValue').textContent=`Horizontal ${$('#heroPositionX').value}% · vertical ${$('#heroPosition').value}% · zoom ${$('#heroZoom').value}%`;applyOgPreview();});
+  $('#configForm').addEventListener('submit',event=>{const nextAppName=$('#configInstallAppName').value.trim();if(!nextAppName){event.preventDefault();event.stopImmediatePropagation();toast('Informe o nome do aplicativo.');return;}installAppName=nextAppName;localStorage.setItem('assisInstallAppName',JSON.stringify(installAppName));applyInstallAppName();business={...business,installAppName,ogTitle:business.name,mapsUrl:$('#editMapsUrl').value.trim()};localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));applyOgPreview();renderSocialLinks();});
+  $('.admin-tabs [data-tab="config"]').addEventListener('click',()=>{fillConfigForm();$('#editBusinessName').value=business.name||'';$('#editTagline').value=business.tagline||'';$('#editMapsUrl').value=business.mapsUrl||'';$('#editHeroImage').value='';heroImageDraft='';heroOverlayDraft='';heroOverlayRemoved=false;$('#visualBackgroundImage').value='';$('#heroPositionX').value=business.heroPositionX??50;$('#heroPosition').value=business.heroPosition??50;$('#heroZoom').value=business.heroZoom??100;$('#heroPositionValue').textContent=`Horizontal ${$('#heroPositionX').value}% · vertical ${$('#heroPosition').value}% · zoom ${$('#heroZoom').value}%`;updateHeroPhoto();updateHeroEditPreview();applyOgPreview();});
   visualPanel.querySelector('#visualBackgroundImage').closest('label').insertAdjacentHTML('beforebegin','<label>Fonte dos títulos<select id="visualHeadingFont"><option value="Georgia">Georgia (clássica)</option><option value="Arial">Arial (simples)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Times New Roman">Times New Roman (elegante)</option></select></label><label>Fonte dos textos<select id="visualBodyFont"><option value="Arial">Arial (simples)</option><option value="Georgia">Georgia (clássica)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Verdana">Verdana (ampla)</option></select></label><label class="wide">Fonte dos nomes dos produtos<select id="visualProductFont"><option value="Georgia">Georgia (clássica)</option><option value="Arial">Arial (simples)</option><option value="Trebuchet MS">Trebuchet (moderna)</option><option value="Times New Roman">Times New Roman (elegante)</option></select></label>');
   function applyVisualSettings(){const root=document.documentElement;root.style.setProperty('--visual-hero-text-border',visualSettings.heroTextBorder||visualDefaults.heroTextBorder);root.style.setProperty('--visual-hero-text-border-width',Math.min(6,Math.max(0,Number(visualSettings.heroTextBorderWidth??1)))+'px');root.style.setProperty('--hero-text-x',String(Math.min(100,Math.max(0,Number(visualSettings.heroTextX??0)))/100));root.style.setProperty('--hero-text-y',String(Math.min(100,Math.max(0,Number(visualSettings.heroTextY??100)))/100));$('#cartLaunch').hidden=visualSettings.cartEnabled===false;root.style.setProperty('--visual-page',visualSettings.page);root.style.setProperty('--visual-hero-text',visualSettings.heroText);root.style.setProperty('--visual-section-text',visualSettings.sectionText);root.style.setProperty('--visual-product-text',visualSettings.productText);root.style.setProperty('--visual-footer-text',visualSettings.footerText);root.style.setProperty('--visual-button',visualSettings.button);root.style.setProperty('--visual-heading-font',`"${visualSettings.headingFont||visualDefaults.headingFont}",serif`);root.style.setProperty('--visual-body-font',`"${visualSettings.bodyFont||visualDefaults.bodyFont}",sans-serif`);root.style.setProperty('--visual-product-font',`"${visualSettings.productFont||visualDefaults.productFont}",serif`);root.style.setProperty('--visual-background',visualSettings.backgroundImage?`url("${visualSettings.backgroundImage}")`:'none');root.style.setProperty('--visual-opacity',String(Number(visualSettings.opacity)/100));root.style.setProperty('--visual-bg-x',`${visualSettings.bgX}%`);root.style.setProperty('--visual-bg-y',`${visualSettings.bgY}%`);root.style.setProperty('--visual-bg-size',`${visualSettings.bgSize}%`);const menuTitleEl=$('.section-heading h2');if(menuTitleEl){menuTitleEl.textContent=String(visualSettings.menuTitle??visualDefaults.menuTitle).trim()||visualDefaults.menuTitle;menuTitleEl.hidden=Boolean(visualSettings.menuTitleHidden);}const menuEyebrowEl=$('.section-heading .eyebrow.dark');if(menuEyebrowEl){menuEyebrowEl.textContent=String(visualSettings.menuEyebrow??visualDefaults.menuEyebrow).trim()||visualDefaults.menuEyebrow;menuEyebrowEl.hidden=Boolean(visualSettings.menuEyebrowHidden);}const title=String(visualSettings.specificationsTitle||visualDefaults.specificationsTitle).trim()||visualDefaults.specificationsTitle;$('#detailIngredients').closest('.ingredients').querySelector('span').textContent=title.toLocaleUpperCase('pt-BR');$('#dishIngredients').closest('label').firstChild.textContent=title;}
   function applyFooterSloganSetting(){const slogan=$('#footerSlogan');if(slogan)slogan.hidden=Boolean(visualSettings.footerSloganHidden);const heroEyebrow=$('.hero .eyebrow');if(heroEyebrow)heroEyebrow.hidden=Boolean(visualSettings.heroEyebrowHidden);}
@@ -1198,6 +1331,7 @@
   $('#configForm').addEventListener('submit',()=>{visualSettings.footerSloganHidden=$('#configFooterSloganHidden').checked;visualSettings.heroEyebrowHidden=$('#configHeroEyebrowHidden').checked;});
   $('#configForm').addEventListener('submit',async event=>{
     event.preventDefault();
+    const returnToHero=heroImageEditPending||$('#editBusinessName').value.trim()!==business.name||$('#editTagline').value.trim()!==business.tagline;
     visualSettings.menuTitle=$('#configMenuTitle').value.trim()||visualDefaults.menuTitle;
     visualSettings.menuTitleHidden=$('#configMenuTitleHidden').checked;
     visualSettings.menuEyebrow=$('#configMenuEyebrow').value.trim()||visualDefaults.menuEyebrow;
@@ -1208,11 +1342,14 @@
     try{
       if(backgroundFile){if(backgroundFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}visualSettings.backgroundImage=await compactImage(backgroundFile);}
       if(heroFile){if(heroFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}business={...business,heroImage:heroImageDraft||await compactImage(heroFile,1600,0.86)};heroImageDraft=business.heroImage;visualSettings.backgroundImage=business.heroImage;}
-      business={...business,installAppName,heroPositionX:Number($('#heroPositionX').value),heroPosition:Number($('#heroPosition').value),heroZoom:Number($('#heroZoom').value),visualSettings:{...visualSettings}};
+      business={...business,name:$('#editBusinessName').value.trim(),tagline:$('#editTagline').value.trim(),ogTitle:$('#editBusinessName').value.trim(),socialLinks:{instagram:$('#configInstagram').value.trim(),facebook:$('#configFacebook').value.trim(),youtube:$('#configYoutube').value.trim()},installAppName,heroPositionX:Number($('#heroPositionX').value),heroPosition:Number($('#heroPosition').value),heroZoom:Number($('#heroZoom').value),heroFit:business.heroFit||'cover',heroTransparency:Number($('#heroTransparency').value),heroBackgroundImage:heroBackgroundDraft||business.heroBackgroundImage||'',heroBackgroundOpacity:Number($('#heroBackgroundOpacity').value),heroOverlayImage:'',visualSettings:{...visualSettings}};
+      heroOverlayDraft='';heroOverlayRemoved=false;
       localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
       localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));
-      applyVisualSettings();applyFooterSloganSetting();fillVisualForm();render();
-      if(await syncToSheet({action:'saveBusiness',business}))toast('Configurações salvas na planilha!');
+        heroImageEditPending=false;
+       applyVisualSettings();applyFooterSloganSetting();fillVisualForm();render();renderSocialLinks();
+       if(returnToHero){$('#adminDialog').close();window.scrollTo({top:0,behavior:'smooth'});}
+       if(await syncToSheet({action:'saveBusiness',business}))toast('Configurações salvas na planilha!');
     }catch(error){console.error('Não foi possível salvar as configurações:',error);toast('Não foi possível salvar. Escolha uma imagem menor.');}
   });
   document.querySelectorAll('#panel-visual input[type="color"]').forEach(input=>input.addEventListener('input',()=>{input.style.backgroundColor=input.value;}));
@@ -1223,6 +1360,7 @@
     if(input.type==='color')input.style.backgroundColor=input.value;
     $('#visualOpacityValue').textContent=`${visualSettings.opacity}%`;
     updateVisualPreview(); persistVisualSettings();
+    updateHeroEditPreview();
   }));
   const heroTextLabel=$('#visualHeroText').closest('label');
   heroImageLabel.after(heroTextLabel);
@@ -1240,6 +1378,7 @@
     heroTextBorderInput.style.backgroundColor=heroTextBorderInput.value;
     updateVisualPreview();
     persistVisualSettings();
+    updateHeroEditPreview();
   });
   const heroBorderWidthLabel=document.createElement('label');
   heroBorderWidthLabel.className='hero-position-control wide';
@@ -1257,6 +1396,7 @@
     $('#heroBorderWidthValue').textContent=`${heroBorderWidthInput.value} px`;
     updateVisualPreview();
     persistVisualSettings();
+    updateHeroEditPreview();
   });
   const heroTextPositionControls=document.createElement('div');
   heroTextPositionControls.className='wide';
@@ -1280,6 +1420,7 @@
       value.textContent=`${input.value}%`;
       updateVisualPreview();
       persistVisualSettings();
+      updateHeroEditPreview();
     });
   }
   function fillHeroTextPositions(){
@@ -1298,13 +1439,13 @@
   $('#visualForm').addEventListener('submit',async event=>{event.preventDefault();try{visualSettings={...visualSettings,page:$('#visualPageColor').value,heroText:$('#visualHeroText').value,sectionText:$('#visualSectionText').value,productText:$('#visualProductText').value,footerText:$('#visualFooterText').value,button:$('#visualButtonColor').value,opacity:Number($('#visualBackgroundOpacity').value)};localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));business={...business,visualSettings:{...visualSettings}};applyVisualSettings();render();fillVisualForm();if(await syncToSheet({action:'saveBusiness',business}))toast('Aparência salva na planilha!');}catch(error){console.error('Não foi possível salvar a aparência:',error);toast('Não foi possível salvar.');}});
   $('#removeVisualBackground').addEventListener('click',()=>{visualSettings.backgroundImage='';applyVisualSettings();localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));fillVisualForm();persistVisualSettings(true);toast('Imagem de fundo removida.');});
   $('#resetVisual').addEventListener('click',()=>{visualSettings={...visualDefaults,backgroundImage:business.heroImage||''};applyVisualSettings();applyFooterSloganSetting();localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));fillVisualForm();persistVisualSettings(true);toast('Aparência original restaurada.');});
-  document.querySelectorAll('.tab').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.tab==='config'){pendingConfigAccess=true;$('#loginError').textContent='';$('#ownerPassword').value='';$('#loginDialog').showModal();setTimeout(()=>$('#ownerPassword').focus(),50);return;}document.querySelectorAll('.tab').forEach(tab=>tab.classList.toggle('active',tab===button));document.querySelectorAll('.admin-panel').forEach(panel=>panel.hidden=panel.id!==`panel-${button.dataset.tab}`);if(button.dataset.tab==='visual')fillVisualForm();if(button.dataset.tab==='identity'){ $('#editBusinessName').value=business.name;$('#editTagline').value=business.tagline;$('#editAddress').value=business.address||'';$('#editMapsUrl').value=business.mapsUrl||'';$('#editWhatsapp').value=business.whatsapp||'';$('#editDeliveryFee').value=business.deliveryFee??0;$('#editHeroImage').value='';$('#heroPositionX').value=business.heroPositionX??50;$('#heroPosition').value=business.heroPosition??50;$('#heroZoom').value=business.heroZoom??100;$('#heroPositionValue').textContent=`Horizontal ${$('#heroPositionX').value}% · vertical ${$('#heroPosition').value}% · zoom ${$('#heroZoom').value}%`;}if(button.dataset.tab==='hours'){renderWeeklyHours();renderSpecialHours();}}));
-  $('#ogImagePreview').addEventListener('error', () => {
+  document.querySelectorAll('.tab').forEach(button=>button.addEventListener('click',()=>{if(button.dataset.tab==='config'){pendingConfigAccess=true;$('#loginError').textContent='';$('#ownerPassword').value='';$('#loginDialog').showModal();setTimeout(()=>$('#ownerPassword').focus(),50);return;}document.querySelectorAll('.tab').forEach(tab=>tab.classList.toggle('active',tab===button));document.querySelectorAll('.admin-panel').forEach(panel=>panel.hidden=panel.id!==`panel-${button.dataset.tab}`);if(button.dataset.tab==='visual')fillVisualForm();if(button.dataset.tab==='identity'){ $('#editBusinessName').value=business.name;$('#editTagline').value=business.tagline;$('#editAddress').value=business.address||'';$('#editMapsUrl').value=business.mapsUrl||'';$('#editWhatsapp').value=business.whatsapp||'';$('#editDeliveryFee').value=business.deliveryFee??0;$('#editHeroImage').value='';$('#heroPositionX').value=business.heroPositionX??50;$('#heroPosition').value=business.heroPosition??50;$('#heroZoom').value=business.heroZoom??100;$('#heroPositionValue').textContent=`Horizontal ${$('#heroPositionX').value}% · vertical ${$('#heroPosition').value}% · zoom ${$('#heroZoom').value}%`;updateHeroEditPreview();}if(button.dataset.tab==='hours'){renderWeeklyHours();renderSpecialHours();}}));
+  $('#ogImagePreview')?.addEventListener('error', () => {
     $('#ogPreviewEmpty').hidden = false;
     $('#ogPreviewEmpty').textContent = 'Não foi possível carregar esta imagem. Confira o endereço público.';
     $('#ogImagePreview').hidden = true;
   });
-  $('#ogImagePreview').addEventListener('load', () => {
+  $('#ogImagePreview')?.addEventListener('load', () => {
     $('#ogImagePreview').hidden = false;
     $('#ogPreviewEmpty').hidden = true;
   });
@@ -1314,7 +1455,7 @@
     notice.textContent=message;notice.dataset.kind=kind;notice.hidden=false;
   }
   let dishSaveInProgress=false;
-  $('#dishForm').addEventListener('submit',async event=>{event.preventDefault();if(dishSaveInProgress)return;const id=$('#dishId').value;const existing=dishes.find(dish=>dish.id===id);const name=$('#dishName').value.trim();const ingredients=$('#dishIngredients').value.trim();if(existing&&(name!==existing.name||ingredients!==existing.ingredients)){const password=window.prompt('Digite a senha da área restrita para alterar o nome ou as especificações.');if(password===null)return;if(password!==ownerPassword){showDishNotice('Senha incorreta. O nome e as especificações não foram alterados.');return;}}dishSaveInProgress=true;const form=$('#dishForm'),button=$('#saveDish'),previousLabel=button.innerHTML;let completed=false;form.inert=true;button.disabled=true;button.textContent='Salvando...';showDishNotice('Processando fotos e salvando o produto...','progress');try{let images=dishImages(existing||{}).filter((_,index)=>!removedDishPhotoIndexes.has(index));try{const files=selectedDishPhotos;if(files.length+images.length>5){showDishNotice(`Este produto aceita até 5 fotos. Já existem ${images.length}; remova algumas ou escolha menos fotos.`);return;}for(const file of files){if(file.size>30*1024*1024){showDishNotice('Cada foto deve ter até 30 MB.');return;}}for(const file of files)images.push(await compactImage(file));}catch(error){console.error('Não foi possível carregar as fotos:',error);showDishNotice('Não foi possível carregar as fotos.');return;}const image=images[0]||PHOTO('photo-1547592180-85f173990554');const selectedCategory=$('#dishCategory').value;let affiliateUrl='';if(isAffiliateCategory(selectedCategory)){try{const parsed=new URL($('#dishAffiliateUrl').value.trim());if(!['http:','https:'].includes(parsed.protocol))throw new Error('URL inválida');affiliateUrl=parsed.href;}catch(error){showDishNotice('Informe um link de afiliado válido começando com http:// ou https://.');$('#dishAffiliateUrl').focus();return;}}const specialStart=selectedCategory==='Especial do dia'?getSplitDateTime('dishSpecialStart'):'';const specialEnd=selectedCategory==='Especial do dia'?getSplitDateTime('dishSpecialEnd'):'';const specialSchedule=specialStart&&specialEnd?{start:specialStart,end:specialEnd}:undefined;const dish={id:id||`dish-${Date.now()}`,name,category:selectedCategory,price:Number($('#dishPrice').value),description:$('#dishDescription').value.trim(),ingredients,image,images,affiliateUrl,outOfStock:Boolean(existing?.outOfStock),...(specialSchedule?{specialSchedule}:{})};const previousDishes=dishes;dishes=existing?dishes.map(item=>item.id===id?dish:item):[...dishes,dish];try{await save();}catch(error){dishes=previousDishes;console.error('Não foi possível salvar a vitrine:',error);showDishNotice('Não foi possível gravar no armazenamento do navegador. Verifique o espaço disponível no aparelho.');return;}const cloudSynced=await dishSyncQueue;completed=true;resetDishForm();updateAffiliateField();render();renderAdmin();if(cloudSynced){toast(existing?'Produto atualizado!':'Produto adicionado à vitrine!');}else{showDishNotice('Produto salvo neste aparelho. A sincronizacao com o Drive esta pendente. Use o botao de sincronizar fotos.');}}catch(error){console.error('Falha ao salvar produto:',error);showDishNotice('Não foi possível concluir o salvamento. Tente novamente.');}finally{dishSaveInProgress=false;form.inert=false;button.disabled=false;if(!completed)button.innerHTML=previousLabel;}});
+  $('#dishForm').addEventListener('submit',async event=>{event.preventDefault();if(dishSaveInProgress)return;const id=$('#dishId').value;const existing=dishes.find(dish=>dish.id===id);const name=$('#dishName').value.trim();const ingredients=$('#dishIngredients').value.trim();if(existing&&(name!==existing.name||ingredients!==existing.ingredients)){const password=window.prompt('Digite a senha da área restrita para alterar o nome ou as especificações.');if(password===null)return;if(password!==ownerPassword){showDishNotice('Senha incorreta. O nome e as especificações não foram alterados.');return;}}dishSaveInProgress=true;const form=$('#dishForm'),button=$('#saveDish'),previousLabel=button.innerHTML;let completed=false;form.inert=true;button.disabled=true;button.textContent='Salvando...';showDishNotice('Processando fotos e salvando o produto...','progress');try{let images=dishImages(existing||{}).filter((_,index)=>!removedDishPhotoIndexes.has(index));try{const files=selectedDishPhotos;if(files.length+images.length>5){showDishNotice(`Este produto aceita até 5 fotos. Já existem ${images.length}; remova algumas ou escolha menos fotos.`);return;}for(const file of files){if(file.size>30*1024*1024){showDishNotice('Cada foto deve ter até 30 MB.');return;}}for(const file of files)images.push(await compactImage(file));}catch(error){console.error('Não foi possível carregar as fotos:',error);showDishNotice('Não foi possível carregar as fotos.');return;}const image=images[0]||PHOTO('photo-1547592180-85f173990554');const selectedCategory=$('#dishCategory').value;let affiliateUrl='';if(isAffiliateCategory(selectedCategory)){try{const parsed=new URL($('#dishAffiliateUrl').value.trim());if(!['http:','https:'].includes(parsed.protocol))throw new Error('URL inválida');affiliateUrl=parsed.href;}catch(error){showDishNotice('Informe um link de afiliado válido começando com http:// ou https://.');$('#dishAffiliateUrl').focus();return;}}const specialStart=selectedCategory==='Especial do dia'?getSplitDateTime('dishSpecialStart'):'';const specialEnd=selectedCategory==='Especial do dia'?getSplitDateTime('dishSpecialEnd'):'';const specialSchedule=specialStart&&specialEnd?{start:specialStart,end:specialEnd}:undefined;const dish={id:id||`dish-${Date.now()}`,name,category:selectedCategory,price:Number($('#dishPrice').value),description:$('#dishDescription').value.trim(),ingredients,image,images,affiliateUrl,featured:Boolean(document.querySelector('#dishFeatured').checked),outOfStock:Boolean(existing?.outOfStock),...(specialSchedule?{specialSchedule}:{})};const previousDishes=dishes;if(dish.featured)dishes=dishes.map(item=>({...item,featured:false}));dishes=existing?dishes.map(item=>item.id===id?dish:item):[...dishes,dish];try{await save();}catch(error){dishes=previousDishes;console.error('Não foi possível salvar a vitrine:',error);showDishNotice('Não foi possível gravar no armazenamento do navegador. Verifique o espaço disponível no aparelho.');return;}const cloudSynced=await dishSyncQueue;completed=true;resetDishForm();updateAffiliateField();render();renderAdmin();if(cloudSynced){toast(existing?'Produto atualizado!':'Produto adicionado à vitrine!');}else{showDishNotice('Produto salvo neste aparelho. A sincronizacao com o Drive esta pendente. Use o botao de sincronizar fotos.');}}catch(error){console.error('Falha ao salvar produto:',error);showDishNotice('Não foi possível concluir o salvamento. Tente novamente.');}finally{dishSaveInProgress=false;form.inert=false;button.disabled=false;if(!completed)button.innerHTML=previousLabel;}});
   customCategories.forEach(name=>{if(![...$('#dishCategory').options].some(option=>option.value===name))$('#dishCategory').add(new Option(name,name));});
   const dishSchedule=document.createElement('div');dishSchedule.id='dishSpecialSchedule';dishSchedule.className='dish-special-schedule wide';dishSchedule.hidden=true;dishSchedule.innerHTML='<p>O período é opcional. Se informar início e fim, o item ficará indisponível fora desse intervalo.</p><fieldset class="schedule-point"><legend>Disponível a partir de</legend><label>Data<input id="dishSpecialStartDate" type="date"></label><label>Hora<input id="dishSpecialStartTime" type="time"></label></fieldset><fieldset class="schedule-point"><legend>Disponível até</legend><label>Data<input id="dishSpecialEndDate" type="date"></label><label>Hora<input id="dishSpecialEndTime" type="time"></label></fieldset>';$('#dishCategory').closest('label').after(dishSchedule);
   $('#dishForm').addEventListener('submit',event=>{if($('#dishCategory').value!=='Especial do dia')return;const start=getSplitDateTime('dishSpecialStart'),end=getSplitDateTime('dishSpecialEnd');if(!start&&!end)return;if(!start||!end||new Date(end)<=new Date(start)){event.preventDefault();event.stopImmediatePropagation();toast('Preencha o início e o fim do período, com o fim depois do início.');}},true);
@@ -1407,9 +1548,10 @@
     return group;
   }
   const heroImageGroup=makeHeroSettingsGroup('Imagem do topo',
-    heroImageLabel,heroPositionLabel,heroTransparencyControl,$('#removeHeroImage'));
+    heroImageLabel,heroPositionLabel,heroTransparencyControl,heroBackgroundControl,heroEditPreview,$('#removeHeroImage'));
+  const heroSettingsFields=heroImageGroup.querySelector('.hero-settings-fields');
   const heroTextGroup=makeHeroSettingsGroup('Textos do topo',
-    heroTextLabel,heroTextBorderLabel,heroBorderWidthLabel,heroTextPositionControls);
+    heroTextLabel,heroTextBorderLabel,heroBorderWidthLabel,heroTextPositionControls,$('#editBusinessName').closest('label'),$('#editTagline').closest('label'));
   const menuTextGroup=makeHeroSettingsGroup('Textos do cardápio',
     menuTitleRow,menuEyebrowRow,$('#configSpecificationsTitle').closest('label'));
   const pageImageGroup=makeHeroSettingsGroup('Imagem de fundo da página',
@@ -1465,6 +1607,7 @@
         heroPositionX: Number($('#heroPositionX').value),
         heroPosition: Number($('#heroPosition').value),
         heroZoom: Number($('#heroZoom').value),
+        heroFit: business.heroFit||'cover',
         heroTransparency: Number($('#heroTransparency').value),
         heroImage: newHeroImage
       };
@@ -1545,9 +1688,9 @@
     window.prompt('Copie o link da vitrine para compartilhar:',shareData.url);
   });
   const backToTopButton=$('#backToTop');
-  function updateBackToTopVisibility(){backToTopButton.hidden=window.scrollY<320;}
+  function updateBackToTopVisibility(){if(backToTopButton)backToTopButton.hidden=window.scrollY<320;}
   window.addEventListener('scroll',updateBackToTopVisibility,{passive:true});
-  backToTopButton.addEventListener('click',()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
+  backToTopButton?.addEventListener('click',()=>window.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}));
   updateBackToTopVisibility();
   $('#cartLaunch').addEventListener('click',()=>{renderCart();$('#cartDialog').showModal();});
   $('#cartItems').addEventListener('click',event=>{const plus=event.target.closest('[data-cart-plus]');const minus=event.target.closest('[data-cart-minus]');const id=plus?.dataset.cartPlus||minus?.dataset.cartMinus;if(!id)return;const item=cart.find(entry=>entry.id===id);if(!item)return;if(plus)item.quantity++;else if(item.quantity>1)item.quantity--;else cart=cart.filter(entry=>entry.id!==id);renderCart();});

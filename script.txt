@@ -479,7 +479,8 @@ function doGet(e) {
 
   return ContentService.createTextOutput(JSON.stringify({
     initialized: true,
-    imageStorage: 'drive-v1',    driveAccounts: 'v1',
+    imageStorage: 'drive-v1',
+    driveAccounts: 'v1',
     whatsappCover: 'v1',
     githubCoverConfigured: githubCoverConfigured(),
     dishes: dishRaw ? JSON.parse(dishRaw) : null,

@@ -1060,11 +1060,6 @@
   heroTransparencyControl.className='hero-position-control wide';
   heroTransparencyControl.innerHTML='Transparência da imagem do topo <span class="position-labels"><span>0%</span><span id="heroTransparencyValue">0%</span><span>100%</span></span><input id="heroTransparency" type="range" min="0" max="100" value="0"><small>Quanto maior o valor, mais transparente fica a imagem.</small>';
   heroPositionControl.after(heroTransparencyControl);
-  const heroBackgroundControl=document.createElement('div');heroBackgroundControl.className='hero-position-control wide';heroBackgroundControl.innerHTML='<label>Imagem de fundo do banner<input id="heroBackgroundImage" type="file" accept="image/*"><small>Escolha uma imagem para aparecer atrás da imagem principal.</small></label><label>Transparência do fundo <span class="position-labels"><span>0%</span><span id="heroBackgroundOpacityValue">0%</span><span>100%</span></span><input id="heroBackgroundOpacity" type="range" min="0" max="100" value="0"></label><button type="button" id="removeHeroBackground" class="text-button">Remover imagem de fundo</button></div>';
-  heroTransparencyControl.after(heroBackgroundControl);
-  $('#heroBackgroundImage').addEventListener('change',async event=>{const file=event.target.files[0];if(!file)return;if(file.size>8*1024*1024){event.target.value='';toast('A imagem deve ter até 8 MB.');return;}try{heroBackgroundDraft=await compactImage(file,1600,0.86);business.heroBackgroundImage=heroBackgroundDraft;updateHeroPhoto();updateHeroEditPreview();heroImageEditPending=true;toast('Prévia do fundo atualizada. Salve as configurações para guardar a imagem.');}catch(error){console.error('Não foi possível ajustar a imagem de fundo do topo:',error);event.target.value='';toast('Não foi possível abrir essa imagem.');}});
-  $('#heroBackgroundOpacity').addEventListener('input',event=>{business.heroBackgroundOpacity=Number(event.target.value);$('#heroBackgroundOpacityValue').textContent=`${event.target.value}%`;updateHeroPhoto();updateHeroEditPreview();heroImageEditPending=true;});
-  $('#removeHeroBackground').addEventListener('click',()=>{heroBackgroundDraft='';business.heroBackgroundImage='';$('#heroBackgroundImage').value='';updateHeroPhoto();updateHeroEditPreview();heroImageEditPending=true;});
   $('#heroTransparency').addEventListener('input',event=>{
     $('#heroTransparencyValue').textContent=`${event.target.value}%`;
     heroTransparencyPreview=Number(event.target.value);
@@ -1158,9 +1153,6 @@
   heroPositionLabel.after(heroTransparencyControl);
   $('.admin-tabs [data-tab="config"]').addEventListener('click',()=>{
     const value=Math.min(100,Math.max(0,Number(business.heroTransparency)||0));
-    $('#heroBackgroundOpacity').value=String(Math.min(100,Math.max(0,Number(business.heroBackgroundOpacity)||0)));
-    $('#heroBackgroundOpacityValue').textContent=`${$('#heroBackgroundOpacity').value}%`;
-    heroBackgroundDraft='';$('#heroBackgroundImage').value='';
     heroTransparencyPreview=null;
     $('#heroTransparency').value=String(value);
     $('#heroTransparencyValue').textContent=`${value}%`;
@@ -1342,7 +1334,7 @@
     try{
       if(backgroundFile){if(backgroundFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}visualSettings.backgroundImage=await compactImage(backgroundFile);}
       if(heroFile){if(heroFile.size>8*1024*1024){toast('A imagem deve ter até 8 MB.');return;}business={...business,heroImage:heroImageDraft||await compactImage(heroFile,1600,0.86)};heroImageDraft=business.heroImage;visualSettings.backgroundImage=business.heroImage;}
-      business={...business,name:$('#editBusinessName').value.trim(),tagline:$('#editTagline').value.trim(),ogTitle:$('#editBusinessName').value.trim(),socialLinks:{instagram:$('#configInstagram').value.trim(),facebook:$('#configFacebook').value.trim(),youtube:$('#configYoutube').value.trim()},installAppName,heroPositionX:Number($('#heroPositionX').value),heroPosition:Number($('#heroPosition').value),heroZoom:Number($('#heroZoom').value),heroFit:business.heroFit||'cover',heroTransparency:Number($('#heroTransparency').value),heroBackgroundImage:heroBackgroundDraft||business.heroBackgroundImage||'',heroBackgroundOpacity:Number($('#heroBackgroundOpacity').value),heroOverlayImage:'',visualSettings:{...visualSettings}};
+      business={...business,name:$('#editBusinessName').value.trim(),tagline:$('#editTagline').value.trim(),ogTitle:$('#editBusinessName').value.trim(),socialLinks:{instagram:$('#configInstagram').value.trim(),facebook:$('#configFacebook').value.trim(),youtube:$('#configYoutube').value.trim()},installAppName,heroPositionX:Number($('#heroPositionX').value),heroPosition:Number($('#heroPosition').value),heroZoom:Number($('#heroZoom').value),heroFit:business.heroFit||'cover',heroTransparency:Number($('#heroTransparency').value),heroOverlayImage:'',visualSettings:{...visualSettings}};
       heroOverlayDraft='';heroOverlayRemoved=false;
       localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
       localStorage.setItem('assisVisualSettings',JSON.stringify(visualSettings));
@@ -1548,7 +1540,7 @@
     return group;
   }
   const heroImageGroup=makeHeroSettingsGroup('Imagem do topo',
-    heroImageLabel,heroPositionLabel,heroTransparencyControl,heroBackgroundControl,heroEditPreview,$('#removeHeroImage'));
+    heroImageLabel,heroPositionLabel,heroTransparencyControl,heroEditPreview,$('#removeHeroImage'));
   const heroSettingsFields=heroImageGroup.querySelector('.hero-settings-fields');
   const heroTextGroup=makeHeroSettingsGroup('Textos do topo',
     heroTextLabel,heroTextBorderLabel,heroBorderWidthLabel,heroTextPositionControls,$('#editBusinessName').closest('label'),$('#editTagline').closest('label'));

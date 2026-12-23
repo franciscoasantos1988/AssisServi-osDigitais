@@ -101,7 +101,7 @@
     if (!customCategories.some(item => String(item).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR') === name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR'))) customCategories.push(name);
   });
   localStorage.setItem('saborNordesteCategoriesV2', JSON.stringify(customCategories));
-  const defaultBusiness={name:'Sua empresa',tagline:'Conheça nossos produtos e serviços.',address:'',whatsapp:'',openTime:'',closeTime:'',deliveryFee:null,specialHours:[],resetAt:Number(localStorage.getItem('saborNordesteResetAt'))||0};
+  const defaultBusiness={name:'Sua empresa',tagline:'Conheça nossos produtos e serviços.',shareText:'Confira a vitrine de Assis Serviços Digitais',address:'',whatsapp:'',openTime:'',closeTime:'',deliveryFee:null,specialHours:[],resetAt:Number(localStorage.getItem('saborNordesteResetAt'))||0};
   let heroOverlayDraft='';
   let heroOverlayRemoved=false;
   let business = {...defaultBusiness,...read('saborNordesteBusiness', {})};
@@ -1677,6 +1677,7 @@
         ...business,
         name: $('#editBusinessName').value.trim(),
         tagline: $('#editTagline').value.trim(),
+        shareText: $('#editShareText').value.trim() || 'Confira a vitrine de Assis Serviços Digitais',
         address: $('#editAddress').value.trim(),
         mapsUrl: $('#editMapsUrl').value.trim(),
         ogImage: business.ogImage || defaultOgImage,
@@ -1726,7 +1727,7 @@
     const sharedUrl=new URL(location.href);
     if(business.ogImageVersion)sharedUrl.searchParams.set('capa',business.ogImageVersion);
     const savedShortUrl=String(business.shortUrl||read('saborNordesteBusiness',{}).shortUrl||'').trim();
-    const shareData={title:business.name||document.title,text:`Confira a vitrine de ${business.name||'Assis Serviços Digitais'}`,url:savedShortUrl||sharedUrl.href};
+    const shareData={title:business.name||document.title,text:business.shareText||'Confira a vitrine de Assis Serviços Digitais',url:savedShortUrl||sharedUrl.href};
     if(navigator.share){
       const localCover=business.ogImageVersion&&localStorage.getItem('assisShareCoverDataVersion')===business.ogImageVersion?localStorage.getItem('assisShareCoverData'):'';
       const coverUrl=localCover||business.ogImage||business.heroImage||defaultOgImage;

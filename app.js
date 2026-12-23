@@ -1202,13 +1202,21 @@
     const status=legacyOgControls.querySelector('#shareCoverStatus');
     if(!file){status.textContent='Escolha uma imagem primeiro.';return;}
     if(file.size>12*1024*1024){status.textContent='Escolha uma imagem de até 12 MB.';return;}
+    let managerKey='';
     const button=legacyOgControls.querySelector('#saveShareCover');button.disabled=true;status.textContent='Salvando a imagem…';
     try{
+      const publication=await fetch(catalogEndpoint('coverPublicationStatus'),{cache:'no-store'}).then(response=>response.json());
+      if(publication.configured){
+        managerKey=driveAccountsPanel.querySelector('#driveManagerKey').value.trim()||sessionStorage.getItem('assisCoverManagerKey')||'';
+        if(!managerKey){managerKey=window.prompt('Digite a chave de gerenciamento do Google Drive para salvar a capa.');if(managerKey===null){status.textContent='Ação cancelada.';return;}managerKey=managerKey.trim();}
+        if(!managerKey){status.textContent='Informe a chave de gerenciamento.';return;}
+        sessionStorage.setItem('assisCoverManagerKey',managerKey);
+      }
       const image=await compactImage(file,1200,0.88,{width:1200,height:630});
       // Keep a local copy for the native share sheet, which cannot fetch every Drive URL due to CORS.
       localStorage.setItem('assisShareCoverData',image);
       const revision='cover_'+Date.now()+'_'+Math.random().toString(36).slice(2);
-      await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveWhatsAppCover',revision,image})});
+      await fetch(API_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'saveWhatsAppCover',revision,image,managerKey})});
       let result;
       for(let attempt=0;attempt<60;attempt++){
         const response=await fetch(catalogEndpoint('catalogStatus',{revision}),{cache:'no-store'});
@@ -1222,7 +1230,7 @@
       if(result.imageVersion){business.ogImageVersion=result.imageVersion;localStorage.setItem('assisShareCoverDataVersion',result.imageVersion);}
       localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
       applyOgPreview();
-      status.textContent='Capa salva no Google Drive. O link de prévia dinâmica vai buscar a versão atualizada.';
+      status.textContent=result.githubAuto?'Capa salva e publicada. Use “Compartilhar vitrine” para enviar o link atualizado.':'Capa salva no Google Drive. A atualização da prévia do WhatsApp não está ativada.';
       legacyOgControls.querySelector('#shareCoverFile').value='';
     }catch(error){console.error('Não foi possível salvar a capa do link:',error);status.textContent=error.message||'Não foi possível salvar a imagem.';}
     finally{button.disabled=false;}
@@ -1585,7 +1593,7 @@
   configViews.more.append(...configViews.hero.children);
   configViews.hero.replaceChildren(heroImageGroup,heroTextGroup,menuTextGroup,pageImageGroup);
   const shortLinkGroup=makeHeroSettingsGroup('Encurtar link da vitrine');
-  shortLinkGroup.querySelector('.hero-settings-fields').innerHTML='<p class="short-link-help">Gere um link curto com prévia dinâmica. A capa é lida do Google Drive quando o link é compartilhado.</p><label class="wide">Endereço da vitrine<input id="shortLinkSource" type="url" inputmode="url" autocomplete="url" placeholder="https://..."></label><div class="short-link-actions"><button id="createShortLink" class="primary-button" type="button">Gerar link curto</button><button id="copyShortLink" class="text-button" type="button" hidden>Copiar link</button></div><a id="shortLinkResult" class="short-link-result" target="_blank" rel="noopener" hidden></a><p id="shortLinkStatus" class="short-link-status" role="status" aria-live="polite"></p>';
+  shortLinkGroup.querySelector('.hero-settings-fields').innerHTML='<p class="short-link-help">Cole o endereço público da vitrine e gere um link curto para compartilhar. O encurtamento é feito pelo serviço is.gd.</p><label class="wide">Endereço da vitrine<input id="shortLinkSource" type="url" inputmode="url" autocomplete="url" placeholder="https://..."></label><div class="short-link-actions"><button id="createShortLink" class="primary-button" type="button">Gerar link curto</button><button id="copyShortLink" class="text-button" type="button" hidden>Copiar link</button></div><a id="shortLinkResult" class="short-link-result" target="_blank" rel="noopener" hidden></a><p id="shortLinkStatus" class="short-link-status" role="status" aria-live="polite"></p>';
   const defaultShortLinkSource=location.protocol==='https:'&&location.hostname.endsWith('github.io')?`${location.origin}${location.pathname}`:'https://franciscoasantos1988.github.io/AssisServi-osDigitais/';
   shortLinkGroup.querySelector('#shortLinkSource').value=defaultShortLinkSource;
   function showSavedShortLink(){
@@ -1610,16 +1618,13 @@
       const parsed=new URL(source);
       if(parsed.protocol!=='https:')throw new Error('Use o endereço público começando com https://.');
       create.disabled=true;create.textContent='Gerando link…';
-      const previewUrl=new URL(catalogEndpoint('sharePreview'));
-      previewUrl.searchParams.set('target',parsed.href);
-      previewUrl.searchParams.set('r',String(Date.now()));
-      const response=await fetch(catalogEndpoint('shortenUrl',{url:previewUrl.href}),{cache:'no-store'});
+      const response=await fetch(catalogEndpoint('shortenUrl',{url:parsed.href}),{cache:'no-store'});
       if(!response.ok)throw new Error('Não foi possível acessar o serviço de encurtamento.');
       const data=await response.json();
       if(!data.shortUrl)throw new Error(data.error||'Não foi possível gerar o link curto.');
       result.href=data.shortUrl;result.textContent=data.shortUrl;result.hidden=false;copy.hidden=false;
-      business={...business,shortUrl:data.shortUrl,shortUrlMode:'drivePreviewV1'};localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
-      status.textContent=await syncToSheet({action:'saveBusiness',business})?'Link curto com prévia dinâmica salvo. O botão Compartilhar vitrine já vai usar este endereço.':'Link curto criado e ativo neste aparelho; a sincronização com a planilha está pendente.';
+      business={...business,shortUrl:data.shortUrl};localStorage.setItem('saborNordesteBusiness',JSON.stringify(business));
+      status.textContent=await syncToSheet({action:'saveBusiness',business})?'Link curto salvo. O botão Compartilhar vitrine já vai usar este endereço.':'Link curto criado e ativo neste aparelho; a sincronização com a planilha está pendente.';
     }catch(error){status.textContent=error.message||'Não foi possível gerar o link curto.';}
     finally{create.disabled=false;create.textContent='Gerar link curto';}
   });
@@ -1717,13 +1722,36 @@
     const sharedUrl=new URL(location.href);
     if(business.ogImageVersion)sharedUrl.searchParams.set('capa',business.ogImageVersion);
     const savedShortUrl=String(business.shortUrl||read('saborNordesteBusiness',{}).shortUrl||'').trim();
-    const previewUrl=new URL(catalogEndpoint('sharePreview'));
-    previewUrl.searchParams.set('target',sharedUrl.href);
-    previewUrl.searchParams.set('r',String(Date.now()));
-    const useSavedPreviewShortLink=business.shortUrlMode==='drivePreviewV1'&&savedShortUrl;
-    const outgoingUrl=useSavedPreviewShortLink?`${savedShortUrl}?r=${Date.now()}`:previewUrl.href;
-    const shareData={title:business.name||document.title,text:`Confira a vitrine de ${business.name||'Assis Serviços Digitais'}`,url:outgoingUrl};
+    const shareData={title:business.name||document.title,text:`Confira a vitrine de ${business.name||'Assis Serviços Digitais'}`,url:savedShortUrl||sharedUrl.href};
     if(navigator.share){
+      const localCover=business.ogImageVersion&&localStorage.getItem('assisShareCoverDataVersion')===business.ogImageVersion?localStorage.getItem('assisShareCoverData'):'';
+      const coverUrl=localCover||business.ogImage||business.heroImage||defaultOgImage;
+      if(coverUrl&&window.File&&navigator.canShare){
+        try{
+          let imageData=coverUrl;
+          const driveId=driveImageId(coverUrl);
+          if(driveId){
+            imageData=driveImageCache.get(driveId)||await readDrivePhoto(driveId);
+            if(!imageData?.startsWith('data:image/')){
+              const driveResponse=await fetch(catalogEndpoint('catalogImage',{fileId:driveId}),{cache:'no-store'});
+              if(!driveResponse.ok)throw new Error('Falha ao carregar foto do Drive');
+              const result=await driveResponse.json();
+              imageData=result.data;
+              if(!imageData?.startsWith('data:image/'))throw new Error('Foto do Drive indisponível');
+              void writeDrivePhoto(driveId,imageData);
+              driveImageCache.set(driveId,imageData);
+            }
+          }
+          const response=imageData.startsWith('data:image/')?await fetch(imageData):await fetch(imageData,{mode:'cors',cache:'force-cache'});
+          if(!response.ok)throw new Error('Não foi possível carregar a capa salva.');
+          const blob=await response.blob();
+          const mime=blob.type||'image/jpeg';
+          const extension=mime==='image/png'?'png':mime==='image/webp'?'webp':'jpg';
+          const coverFile=new File([blob],`capa-vitrine.${extension}`,{type:mime});
+          const withCover={...shareData,files:[coverFile]};
+          if(navigator.canShare(withCover)){await navigator.share(withCover);return;}
+        }catch(error){if(error.name==='AbortError')return;console.warn('Não foi possível anexar a capa salva; compartilhando o link da vitrine.',error);}
+      }
       if(!navigator.canShare||navigator.canShare(shareData)){
         try{await navigator.share(shareData);return;}catch(error){if(error.name==='AbortError')return;console.warn('O compartilhamento nativo não ficou disponível; oferecendo cópia do link.',error);}
       }

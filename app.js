@@ -355,7 +355,7 @@
     clearTimeout(toastTimer);
     toastTimer=setTimeout(()=>element.classList.remove('show'),2300);
   }
-  let detailImages=[];let detailImageIndex=0;
+  let detailImages=[];let detailImageIndex=0;let featuredSlideTimer=0;let featuredSlideIndex=0;let dishSlideTimer=0;
   function dishImages(dish){return [...new Set([...(Array.isArray(dish.images)?dish.images:[]),dish.image].filter(Boolean))].slice(0,5);}
   const driveImageCache=new Map(),driveImagePending=new Set(),driveImageFailures=new Map(),driveImageQueue=[];
   const drivePhotoPlaceholder='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect width="120" height="80" fill="#e8e4d9"/><path d="M35 55l17-19 11 12 9-10 14 17z" fill="#c6c0b3"/><circle cx="72" cy="27" r="6" fill="#c6c0b3"/></svg>');
@@ -522,17 +522,21 @@
     const bannerDish=featuredDish||latestSpecial;
     specialFeature.hidden=!bannerDish;
     specialFeature.setAttribute('aria-label',bannerDish?`Ver ${featuredDish?'produto principal':'Especial do dia'}: ${bannerDish.name}`:'Produto em destaque');
-    if(bannerDish){specialFeature.innerHTML=`<span class="special-feature-mark"><img class="special-feature-icon" src="icon.ico" alt=""></span><span class="special-feature-copy">${featuredDish?'':'<small>ESPECIAL DO DIA · MAIS RECENTE</small>'}<strong>${esc(bannerDish.name)}</strong><b>${money(bannerDish.price)}</b></span><img class="special-feature-photo" ${dishImageAttributes(bannerDish.image)} alt="Foto de ${esc(bannerDish.name)}">`;specialFeature.dataset.food=bannerDish.id;}
+    clearInterval(featuredSlideTimer);featuredSlideIndex=0;
+    if(bannerDish){const bannerImages=dishImages(bannerDish);specialFeature.innerHTML=`<span class="special-feature-mark"><img class="special-feature-icon" src="icon.ico" alt=""></span><span class="special-feature-copy">${featuredDish?'':'<small>ESPECIAL DO DIA · MAIS RECENTE</small>'}<strong>${esc(bannerDish.name)}</strong><b>${money(bannerDish.price)}</b></span><img class="special-feature-photo" ${dishImageAttributes(bannerImages[0]||bannerDish.image)} alt="Foto de ${esc(bannerDish.name)}">`;specialFeature.dataset.food=bannerDish.id;
+      if(bannerImages.length>1){featuredSlideTimer=setInterval(()=>{if(!specialFeature.isConnected||specialFeature.hidden)return;featuredSlideIndex=(featuredSlideIndex+1)%bannerImages.length;const photo=specialFeature.querySelector('.special-feature-photo');if(photo)setDishImage(photo,bannerImages[featuredSlideIndex]);},3500);}
+    }
+    clearInterval(dishSlideTimer);
     $('#foodGrid').innerHTML=filtered.length?filtered.map(dish=>{
       return `<article class="food-card ${dish.outOfStock?'out-of-stock':''}" tabindex="0" role="button" data-food="${esc(dish.id)}" aria-label="${dish.outOfStock?'Em falta. ':''}Ver ${esc(dish.name)}">
         <img class="food-photo" ${dishImageAttributes(dish.image)} alt="${esc(dish.name)}" loading="lazy">
-        ${dishImages(dish).length>1?`<span class="food-photo-count">${dishImages(dish).length} fotos</span>`:''}
         <div class="food-info"><span class="food-category">${esc(dish.category)}</span><h3 class="food-name">${esc(dish.name)}</h3>
         ${dish.outOfStock?'<span class="stock-badge">Em falta</span>':''}
         <div class="food-bottom"><strong class="food-price">${money(dish.price)}</strong><span class="food-more" aria-hidden="true">+</span></div></div>
       </article>`;
     }).join(''):`<div class="empty-state"><b>${query?'Nenhum resultado encontrado':'Novidades em breve'}</b>${query?'Tente buscar outro produto ou serviço.':'Ainda não há itens nesta categoria.'}</div>`;
   }
+    dishSlideTimer=setInterval(()=>{for(const dish of filtered){const images=dishImages(dish);if(images.length<2)continue;const card=document.querySelector(`#foodGrid [data-food="${CSS.escape(dish.id)}"]`);const photo=card?.querySelector('.food-photo');if(!photo)continue;const next=(Number(card.dataset.slideIndex||0)+1)%images.length;card.dataset.slideIndex=String(next);setDishImage(photo,images[next]);}},3500);
   function dishCreatedAt(dish){
     const saved=Number(dish.createdAt);
     if(Number.isFinite(saved)&&saved>0)return saved;
